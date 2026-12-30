@@ -1,22 +1,48 @@
-# Pause — Native macOS Menu Bar App
+# Pause — Distributable macOS Menu Bar Package
 
-A browser page (`index.html`) cannot pin itself to the macOS top menu bar or run silently with no window open. This folder contains a tiny native Swift menu-bar version that uses your generated miniature avatar (`avatar.png`) directly:
+A browser page (`index.html`) cannot pin itself to the macOS top menu bar or run silently with no window open. This folder packages the native Swift menu-bar version of **Pause** (`LSUIElement` — no Dock icon, runs in the background across all Spaces, pops only your transparent miniature avatar + speech bubble) into standard macOS distributables:
 
-- Lives strictly in the **macOS top menu bar** (`NSStatusBar`, no Dock icon, no window).
-- Shows live countdowns and today's counts in the menu bar dropdown.
-- When a reminder fires, pops **only** your transparent miniature avatar + speech bubble from the right edge of your active screen (`NSPanel` with `.nonactivatingPanel`, `.floating`, `.canJoinAllSpaces`, `.fullScreenAuxiliary`) — no dimming, no overlay screen, no focus stealing.
+- **`Pause.app`** — Universal macOS app bundle (`arm64` + `x86_64`, macOS 12.0+) with bundled `AppIcon.icns` and `avatar.png`
+- **`Pause-1.0.0.dmg`** — Drag-to-Applications disk image
+- **`Pause-1.0.0.pkg`** — Standard macOS Installer package (installs to `/Applications/Pause.app`)
 
-## Build & Run on macOS
+## Option 1: Build automatically on GitHub Actions (recommended, no Mac required)
 
-Requires Xcode Command Line Tools (`xcode-select --install`). From this `macos/` folder:
+1. Push this repository to GitHub.
+2. Open **Actions → Build macOS Package → Run workflow** (or push a tag like `v1.0.0`).
+3. Download **`Pause-macOS-1.0.0`** from the workflow artifacts (or GitHub Release on tag push). It contains `Pause-1.0.0.dmg`, `Pause-1.0.0.pkg`, `Pause-1.0.0.app.zip`, and `SHA256SUMS.txt`.
+
+## Option 2: Build locally on a Mac
+
+Requires Xcode Command Line Tools (`xcode-select --install`). From this repo root:
 
 ```bash
-swiftc -O PauseMenuBar.swift -o PauseMenuBar -framework AppKit -framework SwiftUI
-./PauseMenuBar
+chmod +x macos/build-package.sh
+./macos/build-package.sh
 ```
 
-Keep `avatar.png` in the same folder as the `PauseMenuBar` binary so it loads your custom miniature avatar automatically.
+Outputs are written to `macos/dist/`.
+
+### Signing & Notarization for Public Distribution
+
+Without an Apple Developer certificate, builds are **ad-hoc signed** (`-`). On another Mac, Gatekeeper may show an "unidentified developer" warning on first open (right-click **Pause.app → Open** once to allow).
+
+To sign properly with your Developer ID certificates:
+
+```bash
+CODESIGN_IDENTITY="Developer ID Application: Your Name (TEAMID)" \
+INSTALLER_IDENTITY="Developer ID Installer: Your Name (TEAMID)" \
+./macos/build-package.sh
+```
+
+Then notarize and staple with `xcrun notarytool submit ... --wait` and `xcrun stapler staple`.
+
+## Install & Uninstall
+
+- **`.dmg`:** Double-click `Pause-1.0.0.dmg`, drag **Pause** into **Applications**, and open it.
+- **`.pkg`:** Double-click `Pause-1.0.0.pkg` and follow the macOS Installer prompts.
+- **Uninstall:** Run `./macos/uninstall.sh` (add `--reset-data` to clear saved counts and preferences).
 
 ## Note on Verification
 
-`PauseMenuBar.swift` was written in a Linux container where `swiftc`/AppKit are unavailable, so it has **not** been compiled or executed here. Build it once on macOS with the command above to verify with your installed Xcode SDK version.
+These packaging scripts and Swift sources were authored in a Linux container where `swiftc`, `sips`, `iconutil`, `hdiutil`, `pkgbuild`, and `codesign` are unavailable. They have **not** been compiled or executed on macOS here—run the GitHub Actions workflow (`macos-latest`) or `./macos/build-package.sh` on a Mac to produce and verify the final binaries.

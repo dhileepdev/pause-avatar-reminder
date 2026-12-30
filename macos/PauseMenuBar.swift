@@ -224,8 +224,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private func loadAvatarImage() -> NSImage? {
         let exeDir = URL(fileURLWithPath: CommandLine.arguments[0]).deletingLastPathComponent()
         let cwd = URL(fileURLWithPath: FileManager.default.currentDirectoryPath)
+        var dirs: [URL] = []
+        if let resURL = Bundle.main.resourceURL {
+            dirs.append(resURL)
+        }
+        dirs.append(exeDir)
+        dirs.append(cwd)
         let names = ["avatar.png", "avatar.webp"]
-        for dir in [exeDir, cwd] {
+        for dir in dirs {
             for name in names {
                 let url = dir.appendingPathComponent(name)
                 if let img = NSImage(contentsOf: url) {
