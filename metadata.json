@@ -1,0 +1,6 @@
+{
+  "name": "Pause",
+  "description": "Self-contained 20-20-20 screen break and water reminder with an animated miniature avatar, localStorage persistence, and zero network calls.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

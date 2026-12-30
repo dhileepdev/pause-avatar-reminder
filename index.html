@@ -1,0 +1,3510 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Pause — Screen Break &amp; Water Reminder</title>
+  <meta name="description" content="A calm, self-contained 20-20-20 eye-break and hydration reminder with an animated miniature avatar." />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-title" content="Pause" />
+  <meta name="theme-color" content="#f5f5f7" media="(prefers-color-scheme: light)" />
+  <meta name="theme-color" content="#1c1c1e" media="(prefers-color-scheme: dark)" />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%230071e3'/%3E%3Ccircle cx='32' cy='32' r='16' fill='none' stroke='%23ffffff' stroke-width='4.5' stroke-linecap='round' stroke-dasharray='76 24'/%3E%3Ccircle cx='32' cy='32' r='4.5' fill='%23ffffff'/%3E%3C/svg%3E" />
+  <link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 180 180'%3E%3Crect width='180' height='180' rx='40' fill='%230071e3'/%3E%3Ccircle cx='90' cy='90' r='46' fill='none' stroke='%23ffffff' stroke-width='12' stroke-linecap='round' stroke-dasharray='216 74'/%3E%3Ccircle cx='90' cy='90' r='12' fill='%23ffffff'/%3E%3C/svg%3E" />
+  <style>
+    :root {
+      color-scheme: light dark;
+      --bg: #f5f5f7;
+      --surface: #ffffff;
+      --surface-subtle: #efeff2;
+      --surface-elevated: rgba(255, 255, 255, 0.92);
+      --text: #1d1d1f;
+      --text-muted: #636368;
+      --text-tertiary: #86868b;
+      --border: rgba(0, 0, 0, 0.08);
+      --border-strong: rgba(0, 0, 0, 0.14);
+      --accent: #0071e3;
+      --accent-hover: #0062c4;
+      --accent-soft: rgba(0, 113, 227, 0.1);
+      --accent-text: #ffffff;
+      --danger: #c9342b;
+      --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.04), 0 8px 24px rgba(0, 0, 0, 0.04);
+      --shadow-float: 0 14px 36px rgba(0, 0, 0, 0.14), 0 2px 8px rgba(0, 0, 0, 0.06);
+      --avatar-shadow: drop-shadow(0 12px 18px rgba(0, 0, 0, 0.18));
+      --overlay-scrim: rgba(20, 20, 24, 0.56);
+      --overlay-card: rgba(255, 255, 255, 0.92);
+      --ring-track: rgba(0, 0, 0, 0.09);
+      --radius: 16px;
+      --radius-sm: 11px;
+      --font: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    }
+
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #161618;
+        --surface: #222225;
+        --surface-subtle: #2c2c30;
+        --surface-elevated: rgba(34, 34, 37, 0.94);
+        --text: #f5f5f7;
+        --text-muted: #a1a1a6;
+        --text-tertiary: #7d7d82;
+        --border: rgba(255, 255, 255, 0.09);
+        --border-strong: rgba(255, 255, 255, 0.18);
+        --accent: #2997ff;
+        --accent-hover: #47a6ff;
+        --accent-soft: rgba(41, 151, 255, 0.16);
+        --accent-text: #0b111a;
+        --danger: #ff6961;
+        --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.25), 0 8px 24px rgba(0, 0, 0, 0.22);
+        --shadow-float: 0 16px 40px rgba(0, 0, 0, 0.45), 0 2px 10px rgba(0, 0, 0, 0.3);
+        --avatar-shadow: drop-shadow(0 14px 22px rgba(0, 0, 0, 0.5));
+        --overlay-scrim: rgba(8, 8, 10, 0.72);
+        --overlay-card: rgba(34, 34, 37, 0.92);
+        --ring-track: rgba(255, 255, 255, 0.14);
+      }
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      min-height: 100%;
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--font);
+      font-size: 14px;
+      line-height: 1.45;
+      -webkit-font-smoothing: antialiased;
+      text-rendering: optimizeLegibility;
+    }
+
+    button, input {
+      font: inherit;
+      color: inherit;
+    }
+
+    button {
+      cursor: pointer;
+    }
+
+    button:focus-visible,
+    input:focus-visible,
+    summary:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    /* App shell designed for ~420x560 window, cleanly centered on larger screens */
+    .app-shell {
+      width: 100%;
+      max-width: 440px;
+      min-height: 100vh;
+      margin: 0 auto;
+      padding: max(20px, env(safe-area-inset-top)) 18px calc(188px + env(safe-area-inset-bottom));
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    /* Header */
+    .app-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 2px 2px 4px;
+    }
+
+    .brand {
+      display: flex;
+      flex-direction: column;
+      gap: 1px;
+      min-width: 0;
+    }
+
+    .brand-title {
+      margin: 0;
+      font-size: 22px;
+      font-weight: 700;
+      letter-spacing: -0.025em;
+      line-height: 1.15;
+    }
+
+    .brand-sub {
+      font-size: 12px;
+      color: var(--text-muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .icon-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      min-height: 40px;
+      padding: 0 14px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      font-size: 13px;
+      font-weight: 500;
+      white-space: nowrap;
+      flex-shrink: 0;
+      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
+      transition: background-color 140ms ease, border-color 140ms ease, transform 120ms ease;
+    }
+
+    .icon-btn:hover {
+      background: var(--surface-subtle);
+      border-color: var(--border-strong);
+    }
+
+    .icon-btn:active {
+      transform: scale(0.98);
+    }
+
+    .icon-btn svg {
+      width: 15px;
+      height: 15px;
+      flex-shrink: 0;
+    }
+
+    /* Card base */
+    .card {
+      background: var(--surface);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow-card);
+      border: 1px solid var(--border);
+      padding: 18px;
+    }
+
+    /* Countdown grid */
+    .timers-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+    }
+
+    .timer-card {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      padding: 16px;
+      min-width: 0;
+    }
+
+    .timer-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .timer-label {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-muted);
+      letter-spacing: -0.005em;
+    }
+
+    .mini-ring {
+      width: 24px;
+      height: 24px;
+      flex-shrink: 0;
+      transform: rotate(-90deg);
+    }
+
+    .mini-ring circle {
+      fill: none;
+      stroke-width: 2.75;
+    }
+
+    .mini-ring .ring-bg {
+      stroke: var(--ring-track);
+    }
+
+    .mini-ring .ring-fg {
+      stroke: var(--accent);
+      stroke-linecap: round;
+      transition: stroke-dashoffset 280ms linear;
+    }
+
+    .timer-value {
+      font-size: 30px;
+      font-weight: 700;
+      letter-spacing: -0.03em;
+      line-height: 1.05;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .timer-meta {
+      font-size: 12px;
+      color: var(--text-tertiary);
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    /* Today counters + preview */
+    .summary-card {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      padding: 16px 18px;
+    }
+
+    .stats-pair {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 16px;
+      flex: 1;
+      min-width: 0;
+    }
+
+    .stat {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .stat-value {
+      font-size: 24px;
+      font-weight: 700;
+      letter-spacing: -0.025em;
+      line-height: 1.1;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .stat-label {
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+
+    .divider-v {
+      width: 1px;
+      align-self: stretch;
+      background: var(--border);
+      flex-shrink: 0;
+    }
+
+    .preview-trigger {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      padding: 6px 8px;
+      border-radius: 12px;
+      border: none;
+      background: transparent;
+      flex-shrink: 0;
+      transition: background-color 140ms ease;
+    }
+
+    .preview-trigger:hover {
+      background: var(--surface-subtle);
+    }
+
+    .preview-frame {
+      width: 52px;
+      height: 52px;
+      border-radius: 12px;
+      background: var(--surface-subtle);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      padding: 4px;
+    }
+
+    .preview-frame img,
+    .preview-frame svg {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      display: block;
+    }
+
+    .preview-caption {
+      font-size: 11px;
+      font-weight: 500;
+      color: var(--accent);
+      white-space: nowrap;
+    }
+
+    /* Manual controls */
+    .controls-card {
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .controls-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 42px;
+      padding: 0 14px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border);
+      background: var(--surface-subtle);
+      color: var(--text);
+      font-size: 13px;
+      font-weight: 500;
+      white-space: nowrap;
+      transition: background-color 140ms ease, border-color 140ms ease, transform 120ms ease;
+    }
+
+    .btn:hover {
+      border-color: var(--border-strong);
+      filter: brightness(0.97);
+    }
+
+    @media (prefers-color-scheme: dark) {
+      .btn:hover {
+        filter: brightness(1.1);
+      }
+    }
+
+    .btn:active {
+      transform: scale(0.985);
+    }
+
+    .btn-primary {
+      background: var(--accent);
+      border-color: transparent;
+      color: var(--accent-text);
+      font-weight: 600;
+    }
+
+    .btn-primary:hover {
+      background: var(--accent-hover);
+      border-color: transparent;
+      filter: none;
+    }
+
+    .btn-ghost {
+      background: transparent;
+      border-color: transparent;
+      color: var(--text-muted);
+    }
+
+    .btn-ghost:hover {
+      background: var(--surface-subtle);
+      color: var(--text);
+      border-color: transparent;
+      filter: none;
+    }
+
+    .btn-pip {
+      width: 100%;
+      gap: 7px;
+      background: var(--surface);
+    }
+
+    .btn-pip svg {
+      width: 15px;
+      height: 15px;
+      flex-shrink: 0;
+    }
+
+    .btn-pip.is-active {
+      background: var(--accent-soft);
+      border-color: var(--accent);
+      color: var(--accent);
+      font-weight: 600;
+    }
+
+    .btn-pip:disabled {
+      opacity: 0.55;
+      cursor: not-allowed;
+    }
+
+    .pip-hint {
+      margin: -2px 0 0;
+      font-size: 11.5px;
+      color: var(--text-tertiary);
+      text-align: center;
+      line-height: 1.35;
+    }
+
+    .menubar-steps {
+      margin: 0;
+      padding: 0 0 0 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      font-size: 13px;
+      line-height: 1.45;
+      color: var(--text-muted);
+    }
+
+    .menubar-steps strong {
+      color: var(--text);
+    }
+
+    .menubar-cmd {
+      margin: 0;
+      padding: 11px 12px;
+      border-radius: 10px;
+      background: var(--surface-subtle);
+      border: 1px solid var(--border);
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 11.5px;
+      line-height: 1.5;
+      color: var(--text);
+      overflow-x: auto;
+      white-space: pre-wrap;
+      word-break: break-word;
+      user-select: all;
+    }
+
+    .menubar-note {
+      margin: 0;
+      font-size: 12px;
+      line-height: 1.45;
+      color: var(--text-muted);
+    }
+
+    .menubar-actions {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+
+    .menubar-actions .btn-full {
+      grid-column: 1 / -1;
+    }
+
+    .status-note {
+      margin: 0;
+      min-height: 18px;
+      font-size: 12px;
+      color: var(--text-muted);
+      text-align: center;
+    }
+
+    /* Help & Install disclosure */
+    .help-card {
+      padding: 0;
+      overflow: hidden;
+    }
+
+    .help-card summary {
+      list-style: none;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 15px 18px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      user-select: none;
+      min-height: 48px;
+    }
+
+    .help-card summary::-webkit-details-marker {
+      display: none;
+    }
+
+    .help-chevron {
+      width: 14px;
+      height: 14px;
+      color: var(--text-tertiary);
+      transition: transform 180ms ease;
+      flex-shrink: 0;
+    }
+
+    .help-card[open] .help-chevron {
+      transform: rotate(180deg);
+    }
+
+    .help-body {
+      padding: 0 18px 18px;
+      border-top: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      font-size: 12.5px;
+      line-height: 1.5;
+      color: var(--text-muted);
+    }
+
+    .help-body p {
+      margin: 10px 0 0;
+    }
+
+    .help-body p + p {
+      margin-top: 0;
+    }
+
+    .help-body strong {
+      color: var(--text);
+      font-weight: 600;
+    }
+
+    /* Floating companion dock (bottom-right, above all other content) */
+    .companion-dock {
+      position: fixed;
+      right: max(18px, env(safe-area-inset-right));
+      bottom: max(14px, env(safe-area-inset-bottom));
+      z-index: 950;
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 8px;
+      pointer-events: none;
+    }
+
+    .speech-bubble {
+      width: max-content;
+      max-width: min(264px, calc(100vw - 44px));
+      padding: 11px 14px;
+      border-radius: 16px 16px 4px 16px;
+      background: var(--surface-elevated);
+      border: 1px solid var(--border);
+      box-shadow: var(--shadow-float);
+      color: var(--text);
+      font-size: 13px;
+      font-weight: 500;
+      line-height: 1.38;
+      -webkit-backdrop-filter: blur(20px);
+      backdrop-filter: blur(20px);
+      opacity: 0;
+      transform: translateY(8px) scale(0.94);
+      pointer-events: none;
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+    }
+
+    .speech-bubble.is-visible {
+      animation: bubbleLifecycle 6s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+
+    .speech-bubble.is-reminder {
+      opacity: 1;
+      transform: translateY(0) scale(1);
+      pointer-events: auto;
+      animation: springPopIn 420ms cubic-bezier(0.22, 1, 0.36, 1) both;
+    }
+
+    .speech-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .speech-ring {
+      position: relative;
+      width: 34px;
+      height: 34px;
+      flex-shrink: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .speech-ring svg {
+      position: absolute;
+      inset: 0;
+      width: 34px;
+      height: 34px;
+      transform: rotate(-90deg);
+    }
+
+    .speech-ring circle {
+      fill: none;
+      stroke-width: 3;
+    }
+
+    .speech-ring .ring-bg {
+      stroke: var(--ring-track);
+    }
+
+    .speech-ring .ring-fg {
+      stroke: var(--accent);
+      stroke-linecap: round;
+      transition: stroke-dashoffset 220ms linear;
+    }
+
+    .speech-ring-count {
+      font-size: 11px;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      color: var(--text);
+    }
+
+    .speech-text {
+      display: block;
+      font-weight: 600;
+      letter-spacing: -0.01em;
+    }
+
+    .speech-bubble.is-visible:not(.is-reminder) .speech-text {
+      animation: typeReveal 950ms steps(28, end) 80ms both;
+    }
+
+    .speech-sub {
+      display: block;
+      font-size: 11.5px;
+      color: var(--text-muted);
+      font-variant-numeric: tabular-nums;
+      margin-top: 1px;
+    }
+
+    .speech-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .speech-btn {
+      flex: 1;
+      min-height: 32px;
+      padding: 0 12px;
+      border-radius: 9px;
+      border: 1px solid var(--border);
+      background: var(--surface-subtle);
+      color: var(--text);
+      font-size: 12px;
+      font-weight: 600;
+      white-space: nowrap;
+      transition: background-color 140ms ease, filter 120ms ease;
+    }
+
+    .speech-btn:hover {
+      filter: brightness(0.96);
+    }
+
+    .speech-btn-primary {
+      background: var(--accent);
+      border-color: transparent;
+      color: var(--accent-text);
+    }
+
+    .speech-btn-primary:hover {
+      background: var(--accent-hover);
+      filter: none;
+    }
+
+    .speech-progress {
+      height: 3px;
+      width: 100%;
+      border-radius: 999px;
+      background: var(--ring-track);
+      overflow: hidden;
+    }
+
+    .speech-progress-fill {
+      height: 100%;
+      width: 100%;
+      background: var(--accent);
+      transform-origin: left center;
+      transition: transform 250ms linear;
+    }
+
+    .avatar-button {
+      width: 160px;
+      height: auto;
+      padding: 0;
+      border: none;
+      background: transparent;
+      display: flex;
+      align-items: flex-end;
+      justify-content: center;
+      pointer-events: auto;
+      filter: var(--avatar-shadow);
+      transform-origin: 50% 90%;
+    }
+
+    .avatar-stage {
+      width: 160px;
+      height: 148px;
+      display: flex;
+      align-items: flex-end;
+      justify-content: center;
+      transform-origin: 50% 90%;
+    }
+
+    .avatar-stage img,
+    .avatar-stage svg {
+      max-width: 160px;
+      max-height: 148px;
+      width: auto;
+      height: auto;
+      object-fit: contain;
+      display: block;
+      user-select: none;
+      -webkit-user-drag: none;
+    }
+
+    .avatar-stage.is-entering {
+      animation: peekFromBehind 640ms cubic-bezier(0.22, 1, 0.36, 1) both;
+    }
+
+    .avatar-stage.is-idle {
+      animation: idleBob 2.8s ease-in-out infinite;
+    }
+
+    .avatar-stage.is-waving {
+      animation: greetingWave 900ms ease-in-out 1;
+    }
+
+    .avatar-stage.is-waving .buddy-arm {
+      transform-box: fill-box;
+      transform-origin: 20% 85%;
+      animation: armWave 420ms ease-in-out 2;
+    }
+
+    /* Non-blocking water reminder card (bottom-right beside/above avatar) */
+    .water-card {
+      position: fixed;
+      right: max(18px, env(safe-area-inset-right));
+      bottom: calc(168px + env(safe-area-inset-bottom));
+      z-index: 960;
+      width: min(320px, calc(100vw - 36px));
+      background: var(--surface-elevated);
+      -webkit-backdrop-filter: blur(22px);
+      backdrop-filter: blur(22px);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow-float);
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      animation: springPopIn 460ms cubic-bezier(0.22, 1, 0.36, 1) both;
+    }
+
+    .water-card-header {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .water-thumb {
+      width: 48px;
+      height: 48px;
+      border-radius: 12px;
+      background: var(--accent-soft);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      padding: 4px;
+      overflow: hidden;
+    }
+
+    .water-thumb img,
+    .water-thumb svg {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      display: block;
+    }
+
+    .water-copy {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .water-title {
+      margin: 0;
+      font-size: 15px;
+      font-weight: 700;
+      letter-spacing: -0.015em;
+    }
+
+    .water-sub {
+      margin: 2px 0 0;
+      font-size: 12px;
+      color: var(--text-muted);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .water-close {
+      width: 30px;
+      height: 30px;
+      border: none;
+      background: transparent;
+      border-radius: 8px;
+      color: var(--text-tertiary);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 18px;
+      line-height: 1;
+      flex-shrink: 0;
+    }
+
+    .water-close:hover {
+      background: var(--surface-subtle);
+      color: var(--text);
+    }
+
+    .water-actions {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+
+    .water-progress {
+      height: 3px;
+      width: 100%;
+      border-radius: 999px;
+      background: var(--ring-track);
+      overflow: hidden;
+    }
+
+    .water-progress-fill {
+      height: 100%;
+      width: 100%;
+      background: var(--accent);
+      transform-origin: left center;
+      transition: transform 250ms linear;
+    }
+
+    /* Full-screen eye-break overlay */
+    .break-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 900;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+      background: var(--overlay-scrim);
+      -webkit-backdrop-filter: blur(22px);
+      backdrop-filter: blur(22px);
+      animation: fadeIn 220ms ease both;
+    }
+
+    .break-panel {
+      width: min(360px, 100%);
+      padding: 28px 24px 24px;
+      border-radius: 22px;
+      background: var(--overlay-card);
+      border: 1px solid var(--border);
+      box-shadow: var(--shadow-float);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      text-align: center;
+      gap: 16px;
+      animation: springPopIn 480ms cubic-bezier(0.22, 1, 0.36, 1) both;
+    }
+
+    .break-ring-wrap {
+      position: relative;
+      width: 148px;
+      height: 148px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .break-ring-svg {
+      position: absolute;
+      inset: 0;
+      width: 148px;
+      height: 148px;
+      transform: rotate(-90deg);
+    }
+
+    .break-ring-svg circle {
+      fill: none;
+      stroke-width: 7;
+    }
+
+    .break-ring-svg .ring-bg {
+      stroke: var(--ring-track);
+    }
+
+    .break-ring-svg .ring-fg {
+      stroke: var(--accent);
+      stroke-linecap: round;
+      transition: stroke-dashoffset 220ms linear;
+    }
+
+    .break-count {
+      font-size: 46px;
+      font-weight: 700;
+      letter-spacing: -0.04em;
+      line-height: 1;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .break-avatar {
+      width: 76px;
+      height: 76px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      filter: var(--avatar-shadow);
+      animation: idleBob 2.6s ease-in-out infinite;
+    }
+
+    .break-avatar img,
+    .break-avatar svg {
+      max-width: 76px;
+      max-height: 76px;
+      width: auto;
+      height: auto;
+      object-fit: contain;
+      display: block;
+    }
+
+    .break-heading {
+      margin: 0;
+      font-size: 19px;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      line-height: 1.3;
+      max-width: 24ch;
+      text-wrap: balance;
+    }
+
+    .break-sub {
+      margin: -8px 0 0;
+      font-size: 13px;
+      color: var(--text-muted);
+    }
+
+    .break-done-btn {
+      width: 100%;
+      min-height: 44px;
+    }
+
+    /* Settings sheet modal */
+    .sheet-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 980;
+      background: rgba(0, 0, 0, 0.36);
+      -webkit-backdrop-filter: blur(8px);
+      backdrop-filter: blur(8px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      animation: fadeIn 180ms ease both;
+    }
+
+    .sheet-panel {
+      width: min(410px, 100%);
+      max-height: min(90vh, 660px);
+      overflow-y: auto;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      box-shadow: var(--shadow-float);
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+      animation: springPopIn 320ms cubic-bezier(0.22, 1, 0.36, 1) both;
+    }
+
+    .sheet-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .sheet-title {
+      margin: 0;
+      font-size: 17px;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+    }
+
+    .settings-group {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .field-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .field-label {
+      display: flex;
+      flex-direction: column;
+      gap: 1px;
+      min-width: 0;
+    }
+
+    .field-label strong {
+      font-size: 13.5px;
+      font-weight: 500;
+    }
+
+    .field-label span {
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+
+    .num-input {
+      width: 78px;
+      min-height: 38px;
+      padding: 0 10px;
+      border-radius: 10px;
+      border: 1px solid var(--border-strong);
+      background: var(--surface-subtle);
+      text-align: right;
+      font-size: 14px;
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+      flex-shrink: 0;
+    }
+
+    .divider-h {
+      height: 1px;
+      background: var(--border);
+      margin: 2px 0;
+    }
+
+    /* Avatar upload row */
+    .avatar-upload-box {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      padding: 12px;
+      border-radius: 14px;
+      background: var(--surface-subtle);
+    }
+
+    .upload-preview {
+      width: 56px;
+      height: 56px;
+      border-radius: 12px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      overflow: hidden;
+      padding: 4px;
+    }
+
+    .upload-preview img,
+    .upload-preview svg {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      display: block;
+    }
+
+    .upload-controls {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      min-width: 0;
+      flex: 1;
+    }
+
+    .upload-actions {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .file-label {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 34px;
+      padding: 0 12px;
+      border-radius: 9px;
+      background: var(--accent);
+      color: var(--accent-text);
+      font-size: 12.5px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .file-label:hover {
+      background: var(--accent-hover);
+    }
+
+    .file-input-hidden {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      padding: 0;
+      margin: -1px;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+      white-space: nowrap;
+      border: 0;
+    }
+
+    .link-btn {
+      border: none;
+      background: transparent;
+      color: var(--text-muted);
+      font-size: 12.5px;
+      font-weight: 500;
+      padding: 6px 8px;
+      border-radius: 8px;
+    }
+
+    .link-btn:hover {
+      background: var(--surface);
+      color: var(--text);
+    }
+
+    .upload-hint {
+      margin: 0;
+      font-size: 11.5px;
+      color: var(--text-muted);
+    }
+
+    .upload-error {
+      margin: 0;
+      font-size: 12px;
+      color: var(--danger);
+    }
+
+    /* Native-feeling switch */
+    .switch {
+      position: relative;
+      width: 44px;
+      height: 26px;
+      flex-shrink: 0;
+      display: inline-block;
+    }
+
+    .switch input {
+      position: absolute;
+      opacity: 0;
+      width: 44px;
+      height: 26px;
+      margin: 0;
+      cursor: pointer;
+      z-index: 2;
+    }
+
+    .switch-track {
+      position: absolute;
+      inset: 0;
+      border-radius: 999px;
+      background: var(--ring-track);
+      border: 1px solid var(--border);
+      transition: background-color 160ms ease;
+    }
+
+    .switch-track::after {
+      content: "";
+      position: absolute;
+      top: 2px;
+      left: 2px;
+      width: 20px;
+      height: 20px;
+      border-radius: 50%;
+      background: #ffffff;
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
+      transition: transform 160ms cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .switch input:checked + .switch-track {
+      background: var(--accent);
+      border-color: transparent;
+    }
+
+    .switch input:checked + .switch-track::after {
+      transform: translateX(18px);
+    }
+
+    .switch input:focus-visible + .switch-track {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
+    }
+
+    .sheet-footer {
+      display: flex;
+      justify-content: flex-end;
+      gap: 8px;
+      padding-top: 4px;
+    }
+
+    /* Keyframes */
+    @keyframes springPopIn {
+      0% {
+        opacity: 0;
+        transform: scale(0.6);
+      }
+      62% {
+        opacity: 1;
+        transform: scale(1.08);
+      }
+      100% {
+        opacity: 1;
+        transform: scale(1);
+      }
+    }
+
+    @keyframes idleBob {
+      0%, 100% {
+        transform: translateY(0);
+      }
+      50% {
+        transform: translateY(-6px);
+      }
+    }
+
+    @keyframes greetingWave {
+      0%, 100% {
+        transform: rotate(0deg) translateY(0);
+      }
+      22% {
+        transform: rotate(-5deg) translateY(-5px);
+      }
+      48% {
+        transform: rotate(6deg) translateY(-6px);
+      }
+      74% {
+        transform: rotate(-4deg) translateY(-3px);
+      }
+    }
+
+    @keyframes armWave {
+      0%, 100% {
+        transform: rotate(0deg);
+      }
+      50% {
+        transform: rotate(-22deg);
+      }
+    }
+
+    @keyframes bubbleLifecycle {
+      0% {
+        opacity: 0;
+        transform: translateY(8px) scale(0.94);
+      }
+      7% {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+      }
+      86% {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+      }
+      100% {
+        opacity: 0;
+        transform: translateY(-4px) scale(0.98);
+      }
+    }
+
+    @keyframes typeReveal {
+      0% {
+        clip-path: inset(0 100% 0 0);
+      }
+      100% {
+        clip-path: inset(0 0 0 0);
+      }
+    }
+
+    @keyframes fadeIn {
+      from {
+        opacity: 0;
+      }
+      to {
+        opacity: 1;
+      }
+    }
+
+    /* Reduced motion: fades only */
+    @media (prefers-reduced-motion: reduce) {
+      .avatar-stage.is-entering,
+      .avatar-stage.is-idle,
+      .avatar-stage.is-waving,
+      .avatar-stage.is-waving .buddy-arm,
+      .break-avatar,
+      .break-panel,
+      .water-card,
+      .sheet-panel {
+        animation: fadeIn 220ms ease both !important;
+        transform: none !important;
+      }
+
+      .avatar-stage.is-idle {
+        animation: none !important;
+      }
+
+      .speech-bubble.is-visible {
+        animation: fadeBubble 6s ease forwards !important;
+        transform: none !important;
+      }
+
+      .speech-bubble.is-visible .speech-text {
+        animation: none !important;
+        clip-path: none !important;
+      }
+
+      .mini-ring .ring-fg,
+      .break-ring-svg .ring-fg,
+      .water-progress-fill,
+      .switch-track::after,
+      .icon-btn,
+      .btn,
+      .help-chevron {
+        transition: opacity 160ms ease !important;
+      }
+    }
+
+    @keyframes fadeBubble {
+      0% { opacity: 0; }
+      10% { opacity: 1; }
+      85% { opacity: 1; }
+      100% { opacity: 0; }
+    }
+
+    @media (max-width: 390px) {
+      .timers-grid {
+        grid-template-columns: 1fr;
+      }
+      .avatar-button,
+      .avatar-stage {
+        width: 136px;
+        height: 126px;
+      }
+      .avatar-stage img,
+      .avatar-stage svg {
+        max-width: 136px;
+        max-height: 126px;
+      }
+    }
+
+    /* Peek-out-from-behind-screen entrance for main companion */
+    @keyframes peekFromBehind {
+      0% {
+        opacity: 0;
+        transform: translateX(48px) rotate(10deg) scale(0.76);
+      }
+      58% {
+        opacity: 1;
+        transform: translateX(-8px) rotate(-3deg) scale(1.05);
+      }
+      100% {
+        opacity: 1;
+        transform: translateX(0) rotate(0deg) scale(1);
+      }
+    }
+
+    /* macOS desktop + browser window peek preview overlay */
+    .mac-preview-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 995;
+      background: linear-gradient(135deg, #c9d9ee 0%, #e6ecf5 48%, #c7d6ea 100%);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      animation: fadeIn 200ms ease both;
+    }
+
+    @media (prefers-color-scheme: dark) {
+      .mac-preview-backdrop {
+        background: linear-gradient(135deg, #111827 0%, #1d2738 48%, #0f172a 100%);
+      }
+    }
+
+    .mac-menubar {
+      height: 28px;
+      padding: 0 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 12px;
+      font-weight: 500;
+      background: rgba(255, 255, 255, 0.58);
+      border-bottom: 1px solid rgba(0, 0, 0, 0.08);
+      -webkit-backdrop-filter: blur(20px);
+      backdrop-filter: blur(20px);
+      color: var(--text);
+      flex-shrink: 0;
+      user-select: none;
+    }
+
+    @media (prefers-color-scheme: dark) {
+      .mac-menubar {
+        background: rgba(24, 24, 28, 0.65);
+        border-bottom-color: rgba(255, 255, 255, 0.08);
+      }
+    }
+
+    .mac-menu-left {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+    }
+
+    .mac-menu-left strong {
+      font-weight: 700;
+    }
+
+    .mac-menu-muted {
+      opacity: 0.72;
+    }
+
+    .mac-menu-right {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .mac-stage {
+      flex: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 28px 24px 96px;
+      position: relative;
+    }
+
+    .mac-window-anchor {
+      position: relative;
+      width: min(620px, calc(100vw - 200px));
+      min-width: 280px;
+      max-width: 640px;
+      transform: translateX(-52px);
+    }
+
+    .mac-window {
+      position: relative;
+      z-index: 2;
+      background: var(--surface);
+      border-radius: 12px;
+      border: 1px solid var(--border-strong);
+      box-shadow: 0 28px 64px rgba(0, 0, 0, 0.18), 0 4px 14px rgba(0, 0, 0, 0.08);
+      overflow: hidden;
+    }
+
+    .mac-chrome {
+      height: 38px;
+      padding: 0 12px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      background: var(--surface-subtle);
+      border-bottom: 1px solid var(--border);
+    }
+
+    .mac-dots {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      flex-shrink: 0;
+    }
+
+    .mac-dot {
+      width: 11px;
+      height: 11px;
+      border-radius: 50%;
+      border: none;
+      padding: 0;
+      display: block;
+    }
+
+    .mac-dot-close {
+      background: #ff5f57;
+      cursor: pointer;
+    }
+
+    .mac-dot-min {
+      background: #febc2e;
+      cursor: default;
+    }
+
+    .mac-dot-max {
+      background: #28c840;
+      cursor: default;
+    }
+
+    .mac-url {
+      flex: 1;
+      max-width: 300px;
+      height: 24px;
+      margin: 0 auto;
+      border-radius: 6px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 11.5px;
+      color: var(--text-muted);
+      padding: 0 10px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .mac-doc-body {
+      padding: 26px 30px 30px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      min-height: 270px;
+    }
+
+    .mac-doc-title {
+      margin: 0 0 6px;
+      font-size: 17px;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      color: var(--text);
+    }
+
+    .mac-doc-line {
+      height: 9px;
+      border-radius: 5px;
+      background: var(--surface-subtle);
+    }
+
+    .mac-doc-line.w-92 { width: 92%; }
+    .mac-doc-line.w-84 { width: 84%; }
+    .mac-doc-line.w-76 { width: 76%; }
+    .mac-doc-line.w-64 { width: 64%; }
+    .mac-doc-line.w-42 { width: 42%; }
+
+    .mac-doc-gap {
+      height: 8px;
+    }
+
+    /* Avatar emerges from BEHIND the right edge of the browser window (z-index: 1 < 2) */
+    .mac-peek-avatar {
+      position: absolute;
+      right: 12px;
+      bottom: 24px;
+      z-index: 1;
+      width: 172px;
+      height: 210px;
+      display: flex;
+      align-items: flex-end;
+      justify-content: center;
+      pointer-events: none;
+      filter: var(--avatar-shadow);
+      transform-origin: 20% 85%;
+      transform: translateX(-110px) rotate(-12deg) scale(0.88);
+    }
+
+    .mac-peek-avatar img,
+    .mac-peek-avatar svg {
+      max-width: 172px;
+      max-height: 210px;
+      width: auto;
+      height: auto;
+      object-fit: contain;
+      display: block;
+    }
+
+    .mac-peek-avatar.is-peeking {
+      animation: macAvatarPeekOut 820ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+
+    .mac-peek-avatar.is-peeking.is-bobbing {
+      animation: macAvatarPeekIdle 2.8s ease-in-out infinite;
+    }
+
+    @keyframes macAvatarPeekOut {
+      0% {
+        opacity: 0.4;
+        transform: translateX(-110px) rotate(-14deg) scale(0.88);
+      }
+      55% {
+        opacity: 1;
+        transform: translateX(132px) rotate(5deg) scale(1.03);
+      }
+      80% {
+        transform: translateX(116px) rotate(-2deg) scale(1);
+      }
+      100% {
+        opacity: 1;
+        transform: translateX(120px) rotate(2deg) scale(1);
+      }
+    }
+
+    @keyframes macAvatarPeekIdle {
+      0%, 100% {
+        transform: translateX(120px) translateY(0) rotate(2deg);
+      }
+      50% {
+        transform: translateX(122px) translateY(-6px) rotate(3.5deg);
+      }
+    }
+
+    /* Reminder callout floating above the browser window beside the peeking avatar */
+    .mac-peek-card {
+      position: absolute;
+      right: -196px;
+      bottom: 228px;
+      z-index: 3;
+      width: 244px;
+      padding: 14px 16px;
+      border-radius: 16px 16px 16px 4px;
+      background: var(--surface-elevated);
+      -webkit-backdrop-filter: blur(22px);
+      backdrop-filter: blur(22px);
+      border: 1px solid var(--border);
+      box-shadow: var(--shadow-float);
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      opacity: 0;
+      transform: translateY(10px) scale(0.92);
+    }
+
+    .mac-peek-card.is-visible {
+      animation: macPeekCardIn 420ms cubic-bezier(0.22, 1, 0.36, 1) 420ms forwards;
+    }
+
+    @keyframes macPeekCardIn {
+      from {
+        opacity: 0;
+        transform: translateY(10px) scale(0.92);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+      }
+    }
+
+    .mac-peek-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .mac-peek-kicker {
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--accent);
+    }
+
+    .mac-peek-timer {
+      font-size: 12px;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      color: var(--text-muted);
+    }
+
+    .mac-peek-title {
+      margin: 0;
+      font-size: 14px;
+      font-weight: 700;
+      line-height: 1.3;
+      letter-spacing: -0.01em;
+    }
+
+    .mac-peek-actions {
+      display: flex;
+      gap: 8px;
+    }
+
+    .mac-peek-actions .btn {
+      flex: 1;
+      min-height: 36px;
+      padding: 0 10px;
+      font-size: 12.5px;
+    }
+
+    /* Bottom preview switcher bar */
+    .mac-dock-bar {
+      position: fixed;
+      left: 50%;
+      bottom: max(18px, env(safe-area-inset-bottom));
+      transform: translateX(-50%);
+      z-index: 4;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px;
+      border-radius: 16px;
+      background: var(--surface-elevated);
+      -webkit-backdrop-filter: blur(22px);
+      backdrop-filter: blur(22px);
+      border: 1px solid var(--border);
+      box-shadow: var(--shadow-float);
+      max-width: calc(100vw - 24px);
+    }
+
+    .mac-dock-btn {
+      min-height: 36px;
+      padding: 0 12px;
+      border-radius: 10px;
+      border: none;
+      background: transparent;
+      color: var(--text);
+      font-size: 12.5px;
+      font-weight: 500;
+      white-space: nowrap;
+      transition: background-color 140ms ease;
+    }
+
+    .mac-dock-btn:hover {
+      background: var(--surface-subtle);
+    }
+
+    .mac-dock-btn.is-active {
+      background: var(--accent);
+      color: var(--accent-text);
+      font-weight: 600;
+    }
+
+    .mac-dock-divider {
+      width: 1px;
+      height: 20px;
+      background: var(--border);
+      margin: 0 2px;
+    }
+
+    @media (max-width: 720px) {
+      .mac-window-anchor {
+        width: calc(100vw - 44px);
+        transform: translateX(0);
+      }
+      .mac-menu-muted {
+        display: none;
+      }
+      .mac-peek-avatar {
+        right: 6px;
+        bottom: -24px;
+        width: 132px;
+        height: 160px;
+        z-index: 3;
+      }
+      .mac-peek-avatar img,
+      .mac-peek-avatar svg {
+        max-width: 132px;
+        max-height: 160px;
+      }
+      @keyframes macAvatarPeekOut {
+        0% { opacity: 0.4; transform: translateX(28px) translateY(30px) scale(0.8); }
+        100% { opacity: 1; transform: translateX(0) translateY(0) scale(1); }
+      }
+      @keyframes macAvatarPeekIdle {
+        0%, 100% { transform: translateY(0); }
+        50% { transform: translateY(-5px); }
+      }
+      .mac-peek-card {
+        right: 12px;
+        bottom: 142px;
+        width: min(240px, calc(100vw - 68px));
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .mac-peek-avatar.is-peeking,
+      .mac-peek-avatar.is-peeking.is-bobbing {
+        animation: fadeIn 220ms ease forwards !important;
+        transform: translateX(120px) !important;
+      }
+      .mac-peek-card.is-visible {
+        animation: fadeIn 220ms ease forwards !important;
+        transform: none !important;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main class="app-shell">
+    <header class="app-header">
+      <div class="brand">
+        <h1 class="brand-title">Pause</h1>
+        <span class="brand-sub" id="todaySubtitle">20-20-20 breaks &amp; water</span>
+      </div>
+      <button type="button" class="icon-btn" id="openSettingsBtn" aria-haspopup="dialog" aria-controls="settingsSheet">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="12" cy="12" r="3"></circle>
+          <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.01a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.01a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+        </svg>
+        Settings
+      </button>
+    </header>
+
+    <section class="timers-grid" aria-label="Upcoming reminders">
+      <div class="card timer-card">
+        <div class="timer-top">
+          <span class="timer-label">Next eye break</span>
+          <svg class="mini-ring" viewBox="0 0 28 28" aria-hidden="true">
+            <circle class="ring-bg" cx="14" cy="14" r="11"></circle>
+            <circle class="ring-fg" id="breakMiniRing" cx="14" cy="14" r="11" stroke-dasharray="69.115" stroke-dashoffset="0"></circle>
+          </svg>
+        </div>
+        <div class="timer-value" id="breakCountdown">20:00</div>
+        <div class="timer-meta" id="breakMeta">Every 20 min · 20 s rest</div>
+      </div>
+
+      <div class="card timer-card">
+        <div class="timer-top">
+          <span class="timer-label">Next water</span>
+          <svg class="mini-ring" viewBox="0 0 28 28" aria-hidden="true">
+            <circle class="ring-bg" cx="14" cy="14" r="11"></circle>
+            <circle class="ring-fg" id="waterMiniRing" cx="14" cy="14" r="11" stroke-dasharray="69.115" stroke-dashoffset="0"></circle>
+          </svg>
+        </div>
+        <div class="timer-value" id="waterCountdown">60:00</div>
+        <div class="timer-meta" id="waterMeta">Every 60 min</div>
+      </div>
+    </section>
+
+    <section class="card summary-card" aria-label="Today's progress and avatar">
+      <div class="stats-pair">
+        <div class="stat">
+          <div class="stat-value" id="breaksTodayVal">0</div>
+          <div class="stat-label">Breaks today</div>
+        </div>
+        <div class="stat">
+          <div class="stat-value" id="waterTodayVal">0</div>
+          <div class="stat-label">Water glasses</div>
+        </div>
+      </div>
+      <div class="divider-v" aria-hidden="true"></div>
+      <button type="button" class="preview-trigger" id="previewGreetBtn" title="Wave avatar">
+        <span class="preview-frame" id="avatarPreviewSlot"></span>
+        <span class="preview-caption">Say hi</span>
+      </button>
+    </section>
+
+    <section class="card controls-card" aria-label="Timer controls">
+      <div class="controls-grid">
+        <button type="button" class="btn btn-primary" id="takeBreakNowBtn">Take break now</button>
+        <button type="button" class="btn" id="waterNowBtn">Water now</button>
+        <button type="button" class="btn" id="skipNextBtn">Skip next</button>
+        <button type="button" class="btn" id="resetTimersBtn">Reset timers</button>
+      </div>
+      <div class="controls-grid">
+        <button type="button" class="btn btn-pip" id="pipToggleBtn">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="3" y="4" width="18" height="14" rx="2"></rect>
+            <rect x="11" y="10" width="8" height="6" rx="1" fill="currentColor" stroke="none"></rect>
+          </svg>
+          <span id="pipToggleLabel">Float on top</span>
+        </button>
+        <button type="button" class="btn btn-pip" id="macPreviewBtn">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="2" y="4" width="20" height="14" rx="2"></rect>
+            <line x1="8" y1="21" x2="16" y2="21"></line>
+            <line x1="12" y1="18" x2="12" y2="21"></line>
+          </svg>
+          <span>macOS peek</span>
+        </button>
+      </div>
+      <button type="button" class="btn btn-pip" id="pinMenuBarBtn" aria-haspopup="dialog" aria-controls="menuBarSheet">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <rect x="2" y="4" width="20" height="16" rx="2"></rect>
+          <line x1="2" y1="9" x2="22" y2="9"></line>
+          <circle cx="18" cy="6.5" r="0.9" fill="currentColor" stroke="none"></circle>
+        </svg>
+        <span>Pin to macOS menu bar</span>
+      </button>
+      <p class="pip-hint hidden" id="pipHint"></p>
+    </section>
+
+    <details class="card help-card">
+      <summary>
+        <span>Help &amp; Install on macOS</span>
+        <svg class="help-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <polyline points="6 9 12 15 18 9"></polyline>
+        </svg>
+      </summary>
+      <div class="help-body">
+        <p><strong>No screens between you and your work:</strong> Reminders never dim, blur, or cover your page. Your miniature avatar peeks out and delivers every break, water reminder, and confirmation in its speech bubble.</p>
+        <p><strong>Stay on screen:</strong> Click <strong>Float on top</strong> (Chrome or Edge) to pin the avatar and speech bubble above your working apps. If you switch tabs or screens during a reminder, it waits quietly until you return or dismiss it. Enable <strong>Browser notifications</strong> in Settings for alerts that stay on screen until clicked.</p>
+        <p><strong>Background limit:</strong> A Web Worker keeps timers running in background tabs, but closing or quitting the app stops alerts. A standalone web file cannot force itself over macOS full-screen Spaces—only a native macOS app or menu-bar wrapper can do that OS-wide.</p>
+        <p><strong>Install on macOS:</strong> Open this file in Safari or Chrome, then choose <strong>File &rarr; Add to Dock</strong> (Safari) or <strong>File &rarr; Install app</strong> (Chrome) to run it in its own window.</p>
+        <p><strong>Privacy:</strong> Everything — intervals, counts, and your avatar image — stays inside this browser&rsquo;s <code>localStorage</code> with zero network calls.</p>
+      </div>
+    </details>
+  </main>
+
+  <!-- Floating companion avatar (bottom-right, ~160px wide, above all content — sole message surface) -->
+  <div class="companion-dock" id="companionDock">
+    <div class="speech-bubble" id="speechBubble" role="status" aria-live="polite">
+      <div class="speech-row">
+        <div class="speech-ring hidden" id="speechRingWrap" aria-hidden="true">
+          <svg viewBox="0 0 34 34">
+            <circle class="ring-bg" cx="17" cy="17" r="14"></circle>
+            <circle class="ring-fg" id="speechRingFg" cx="17" cy="17" r="14" stroke-dasharray="87.965" stroke-dashoffset="0"></circle>
+          </svg>
+          <span class="speech-ring-count" id="speechRingCount">20</span>
+        </div>
+        <div>
+          <span class="speech-text" id="speechText"></span>
+          <span class="speech-sub hidden" id="speechSub"></span>
+        </div>
+      </div>
+      <div class="speech-actions hidden" id="speechActions">
+        <button type="button" class="speech-btn speech-btn-primary" id="speechPrimaryBtn">Done</button>
+        <button type="button" class="speech-btn hidden" id="speechSecondaryBtn">Snooze 10m</button>
+      </div>
+      <div class="speech-progress hidden" id="speechProgress" aria-hidden="true">
+        <div class="speech-progress-fill" id="speechProgressFill"></div>
+      </div>
+    </div>
+    <button type="button" class="avatar-button" id="floatingAvatarBtn" aria-label="Wave reminder avatar">
+      <span class="avatar-stage" id="floatingAvatarStage"></span>
+    </button>
+  </div>
+
+  <!-- Settings sheet -->
+  <div class="sheet-backdrop hidden" id="settingsSheet" role="dialog" aria-modal="true" aria-labelledby="settingsHeading">
+    <div class="sheet-panel">
+      <div class="sheet-header">
+        <h2 class="sheet-title" id="settingsHeading">Settings</h2>
+        <button type="button" class="water-close" id="closeSettingsBtn" aria-label="Close settings">&times;</button>
+      </div>
+
+      <form id="settingsForm" class="settings-group" novalidate>
+        <div class="field-row">
+          <label class="field-label" for="breakIntervalInput">
+            <strong>Break interval</strong>
+            <span>1 to 60 minutes (default 20)</span>
+          </label>
+          <input class="num-input" id="breakIntervalInput" type="number" min="1" max="60" step="1" required />
+        </div>
+
+        <div class="field-row">
+          <label class="field-label" for="breakDurationInput">
+            <strong>Eye-break duration</strong>
+            <span>5 to 60 seconds (default 20)</span>
+          </label>
+          <input class="num-input" id="breakDurationInput" type="number" min="5" max="60" step="1" required />
+        </div>
+
+        <div class="field-row">
+          <label class="field-label" for="waterIntervalInput">
+            <strong>Water interval</strong>
+            <span>5 to 240 minutes (default 60)</span>
+          </label>
+          <input class="num-input" id="waterIntervalInput" type="number" min="5" max="240" step="1" required />
+        </div>
+
+        <div class="divider-h"></div>
+
+        <div class="avatar-upload-box">
+          <div class="upload-preview" id="settingsAvatarPreview"></div>
+          <div class="upload-controls">
+            <div class="upload-actions">
+              <label class="file-label" for="avatarFileInput">Upload image</label>
+              <input class="file-input-hidden" id="avatarFileInput" type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml,.png,.jpg,.jpeg,.webp,.svg" />
+              <button type="button" class="link-btn hidden" id="resetAvatarBtn">Use default</button>
+            </div>
+            <p class="upload-hint">PNG, JPG, WebP, or SVG &middot; stored locally (max 2 MB)</p>
+            <p class="upload-error hidden" id="uploadError" role="alert"></p>
+          </div>
+        </div>
+
+        <div class="divider-h"></div>
+
+        <div class="field-row">
+          <label class="field-label" for="soundToggle">
+            <strong>Gentle chime</strong>
+            <span>Short 0.4 s WebAudio tone</span>
+          </label>
+          <span class="switch">
+            <input type="checkbox" id="soundToggle" />
+            <span class="switch-track" aria-hidden="true"></span>
+          </span>
+        </div>
+
+        <div class="field-row">
+          <label class="field-label" for="notifToggle">
+            <strong>Browser notifications</strong>
+            <span id="notifHint">Stays on screen until clicked</span>
+          </label>
+          <span class="switch">
+            <input type="checkbox" id="notifToggle" />
+            <span class="switch-track" aria-hidden="true"></span>
+          </span>
+        </div>
+
+        <div class="field-row">
+          <label class="field-label" for="pinRemindersToggle">
+            <strong>Keep until I click Done</strong>
+            <span>Disable auto-dismiss on reminders</span>
+          </label>
+          <span class="switch">
+            <input type="checkbox" id="pinRemindersToggle" />
+            <span class="switch-track" aria-hidden="true"></span>
+          </span>
+        </div>
+
+        <div class="sheet-footer">
+          <button type="button" class="btn" id="cancelSettingsBtn">Cancel</button>
+          <button type="submit" class="btn btn-primary">Save</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Interactive macOS screen + browser window peek preview -->
+  <div class="mac-preview-backdrop hidden" id="macPreviewOverlay" role="dialog" aria-modal="true" aria-label="macOS desktop peek preview">
+    <div class="mac-menubar">
+      <div class="mac-menu-left">
+        <strong>Browser</strong>
+        <span class="mac-menu-muted">File</span>
+        <span class="mac-menu-muted">Edit</span>
+        <span class="mac-menu-muted">View</span>
+        <span class="mac-menu-muted">Window</span>
+      </div>
+      <div class="mac-menu-right">
+        <span id="macMenuClock">9:41 AM</span>
+      </div>
+    </div>
+
+    <div class="mac-stage">
+      <div class="mac-window-anchor">
+        <!-- Avatar sits behind the browser window (z-index: 1) and slides out past its right edge -->
+        <div class="mac-peek-avatar" id="macPeekAvatar"></div>
+
+        <!-- Working browser window on macOS (z-index: 2) -->
+        <div class="mac-window">
+          <div class="mac-chrome">
+            <div class="mac-dots">
+              <button type="button" class="mac-dot mac-dot-close" id="macWindowCloseDot" aria-label="Close macOS preview"></button>
+              <span class="mac-dot mac-dot-min" aria-hidden="true"></span>
+              <span class="mac-dot mac-dot-max" aria-hidden="true"></span>
+            </div>
+            <div class="mac-url">notes.local/work</div>
+          </div>
+          <div class="mac-doc-body">
+            <h3 class="mac-doc-title">Project Notes</h3>
+            <div class="mac-doc-line w-92"></div>
+            <div class="mac-doc-line w-84"></div>
+            <div class="mac-doc-line w-76"></div>
+            <div class="mac-doc-gap"></div>
+            <div class="mac-doc-line w-92"></div>
+            <div class="mac-doc-line w-64"></div>
+            <div class="mac-doc-line w-84"></div>
+            <div class="mac-doc-gap"></div>
+            <div class="mac-doc-line w-76"></div>
+            <div class="mac-doc-line w-42"></div>
+          </div>
+        </div>
+
+        <!-- Floating reminder speech card above the window edge (z-index: 3) -->
+        <div class="mac-peek-card" id="macPeekCard">
+          <div class="mac-peek-top">
+            <span class="mac-peek-kicker" id="macPeekKicker">Eye break</span>
+            <span class="mac-peek-timer" id="macPeekTimer">20s</span>
+          </div>
+          <p class="mac-peek-title" id="macPeekTitle">Look 20 feet away for 20 seconds.</p>
+          <div class="mac-peek-actions">
+            <button type="button" class="btn btn-primary" id="macPeekPrimaryBtn">Done</button>
+            <button type="button" class="btn hidden" id="macPeekSecondaryBtn">Snooze 10m</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="mac-dock-bar" role="toolbar" aria-label="Preview controls">
+      <button type="button" class="mac-dock-btn is-active" id="macModeBreakBtn">Eye break</button>
+      <button type="button" class="mac-dock-btn" id="macModeWaterBtn">Water</button>
+      <button type="button" class="mac-dock-btn" id="macReplayBtn">Replay peek</button>
+      <div class="mac-dock-divider" aria-hidden="true"></div>
+      <button type="button" class="mac-dock-btn" id="macCloseBtn">Close</button>
+    </div>
+  </div>
+
+  <!-- Pin to macOS menu bar setup sheet -->
+  <div class="sheet-backdrop hidden" id="menuBarSheet" role="dialog" aria-modal="true" aria-labelledby="menuBarHeading">
+    <div class="sheet-panel">
+      <div class="sheet-header">
+        <h2 class="sheet-title" id="menuBarHeading">Pin to macOS menu bar</h2>
+        <button type="button" class="water-close" id="closeMenuBarBtn" aria-label="Close menu bar instructions">&times;</button>
+      </div>
+
+      <p class="menubar-note">A browser page cannot add itself to the macOS top menu bar or run after closing its window. Use the tiny native Swift companion below to pin <strong>Pause</strong> directly to your menu bar (no Dock icon, runs in the background across all Spaces, and pops only your avatar + speech bubble).</p>
+
+      <ol class="menubar-steps">
+        <li>Download both files below and place them in the same folder on your Mac.</li>
+        <li>Open <strong>Terminal</strong> in that folder and run the build command (installs no third-party packages; requires <code>xcode-select --install</code> once).</li>
+        <li>Pause appears in your top menu bar with live countdowns and zero background overlay screens.</li>
+      </ol>
+
+      <pre class="menubar-cmd" id="menuBarCmd">swiftc -O PauseMenuBar.swift -o PauseMenuBar -framework AppKit -framework SwiftUI &amp;&amp; ./PauseMenuBar</pre>
+
+      <div class="menubar-actions">
+        <button type="button" class="btn btn-primary btn-full" id="copyMenuBarCmdBtn">Copy build command</button>
+        <button type="button" class="btn" id="downloadSwiftBtn">Download Swift app</button>
+        <button type="button" class="btn" id="downloadAvatarBtn">Download avatar</button>
+      </div>
+
+      <div class="divider-h"></div>
+
+      <p class="menubar-note"><strong>Browser-only option:</strong> Open this file in Safari or Chrome and choose <strong>File &rarr; Add to Dock</strong> (Safari) or <strong>File &rarr; Install app</strong> (Chrome). That pins Pause to the <em>Dock</em> (not the menu bar), and Chrome/Edge&rsquo;s <strong>Float on top</strong> keeps the avatar visible while you work.</p>
+
+      <div class="sheet-footer">
+        <button type="button" class="btn" id="doneMenuBarBtn">Done</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      var STORAGE_KEY = 'pause_reminder_state_v1';
+      var AVATAR_KEY = 'pause_reminder_avatar_v1';
+      var MINI_CIRC = 2 * Math.PI * 11;
+      var OVERLAY_CIRC = 2 * Math.PI * 64;
+      var WATER_AUTO_MS = 15000;
+      var SNOOZE_MS = 10 * 60 * 1000;
+      var MAX_AVATAR_BYTES = 2 * 1024 * 1024;
+      var ALLOWED_MIMES = [
+        'image/png',
+        'image/jpeg',
+        'image/webp',
+        'image/svg+xml'
+      ];
+
+      var DEFAULTS = {
+        breakIntervalMin: 20,
+        breakDurationSec: 20,
+        waterIntervalMin: 60,
+        soundEnabled: false,
+        notifEnabled: false,
+        pinReminders: false
+      };
+      var BASE_TITLE = 'Pause \u2014 Screen Break & Water Reminder';
+
+      // Embedded miniature avatar cutout generated from user's headshot (zero network calls)
+      var DEFAULT_AVATAR_DATA_URL = 'data:image/webp;base64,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';
+      var DEFAULT_AVATAR_SVG =
+        '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 150" role="img" aria-label="Friendly desk buddy">' +
+          '<circle cx="80" cy="75" r="56" fill="#0071e3"/>' +
+          '<circle cx="62" cy="68" r="5" fill="#ffffff"/>' +
+          '<circle cx="98" cy="68" r="5" fill="#ffffff"/>' +
+          '<path d="M64 90 Q80 104 96 90" fill="none" stroke="#ffffff" stroke-width="5" stroke-linecap="round"/>' +
+        '</svg>';
+
+      function todayKey() {
+        var d = new Date();
+        var y = d.getFullYear();
+        var m = String(d.getMonth() + 1).padStart(2, '0');
+        var day = String(d.getDate()).padStart(2, '0');
+        return y + '-' + m + '-' + day;
+      }
+
+      function clamp(num, min, max, fallback) {
+        var n = Math.round(Number(num));
+        if (!Number.isFinite(n)) return fallback;
+        return Math.min(max, Math.max(min, n));
+      }
+
+      function safeReadStorage(key) {
+        try {
+          return window.localStorage.getItem(key);
+        } catch (_e) {
+          return null;
+        }
+      }
+
+      function safeWriteStorage(key, value) {
+        try {
+          window.localStorage.setItem(key, value);
+          return true;
+        } catch (_e) {
+          return false;
+        }
+      }
+
+      function safeRemoveStorage(key) {
+        try {
+          window.localStorage.removeItem(key);
+        } catch (_e) {
+          // ignore
+        }
+      }
+
+      function loadState() {
+        var now = Date.now();
+        var raw = safeReadStorage(STORAGE_KEY);
+        var parsed = null;
+        if (raw) {
+          try {
+            parsed = JSON.parse(raw);
+          } catch (_e) {
+            parsed = null;
+          }
+        }
+        var settings = {
+          breakIntervalMin: clamp(parsed && parsed.breakIntervalMin, 1, 60, DEFAULTS.breakIntervalMin),
+          breakDurationSec: clamp(parsed && parsed.breakDurationSec, 5, 60, DEFAULTS.breakDurationSec),
+          waterIntervalMin: clamp(parsed && parsed.waterIntervalMin, 5, 240, DEFAULTS.waterIntervalMin),
+          soundEnabled: Boolean(parsed && parsed.soundEnabled),
+          notifEnabled: Boolean(parsed && parsed.notifEnabled),
+          pinReminders: Boolean(parsed && parsed.pinReminders)
+        };
+        var storedDay = parsed && typeof parsed.dayKey === 'string' ? parsed.dayKey : todayKey();
+        var sameDay = storedDay === todayKey();
+        var breakDeadline = parsed && Number.isFinite(parsed.breakDeadline)
+          ? parsed.breakDeadline
+          : now + settings.breakIntervalMin * 60000;
+        var waterDeadline = parsed && Number.isFinite(parsed.waterDeadline)
+          ? parsed.waterDeadline
+          : now + settings.waterIntervalMin * 60000;
+
+        return {
+          breakIntervalMin: settings.breakIntervalMin,
+          breakDurationSec: settings.breakDurationSec,
+          waterIntervalMin: settings.waterIntervalMin,
+          soundEnabled: settings.soundEnabled,
+          notifEnabled: settings.notifEnabled,
+          pinReminders: settings.pinReminders,
+          breakDeadline: breakDeadline,
+          waterDeadline: waterDeadline,
+          breaksToday: sameDay ? clamp(parsed && parsed.breaksToday, 0, 9999, 0) : 0,
+          waterToday: sameDay ? clamp(parsed && parsed.waterToday, 0, 9999, 0) : 0,
+          dayKey: todayKey()
+        };
+      }
+
+      function isValidImageDataUrl(value) {
+        if (typeof value !== 'string') return false;
+        return /^data:image\/(png|jpeg|webp|svg\+xml);base64,[A-Za-z0-9+/=]+$/i.test(value);
+      }
+
+      var state = loadState();
+      var storedAvatar = safeReadStorage(AVATAR_KEY);
+      var customAvatarUrl = isValidImageDataUrl(storedAvatar) ? storedAvatar : null;
+
+      // Active overlay / card runtime state (non-persistent)
+      var activeBreakRemainingMs = 0; // remaining ms on active break (> 0 when active)
+      var activeWaterRemainingMs = 0; // remaining ms on active water card (> 0 when active)
+      var activeBreak = false;
+      var activeWater = false;
+      var lastTickMs = Date.now();
+      var queuedWater = false;      // if water hits during an eye break, show after break closes
+      var activeNotification = null;
+      var titleFlashOn = false;
+      var lastTitleFlashMs = 0;
+      var pipWindow = null;
+      var pipEls = null;
+      var bgWorker = null;
+      var audioCtx = null;
+      var bubbleTimer = null;
+      var statusTimer = null;
+      var lastFocusBeforeOverlay = null;
+      var lastFocusBeforeSettings = null;
+      var avatarAnimTimer = null;
+
+      // DOM refs
+      var els = {
+        companionDock: document.getElementById('companionDock'),
+        breakCountdown: document.getElementById('breakCountdown'),
+        waterCountdown: document.getElementById('waterCountdown'),
+        breakMeta: document.getElementById('breakMeta'),
+        waterMeta: document.getElementById('waterMeta'),
+        breakMiniRing: document.getElementById('breakMiniRing'),
+        waterMiniRing: document.getElementById('waterMiniRing'),
+        breaksTodayVal: document.getElementById('breaksTodayVal'),
+        waterTodayVal: document.getElementById('waterTodayVal'),
+        avatarPreviewSlot: document.getElementById('avatarPreviewSlot'),
+        floatingAvatarStage: document.getElementById('floatingAvatarStage'),
+        floatingAvatarBtn: document.getElementById('floatingAvatarBtn'),
+        previewGreetBtn: document.getElementById('previewGreetBtn'),
+        speechBubble: document.getElementById('speechBubble'),
+        speechRingWrap: document.getElementById('speechRingWrap'),
+        speechRingFg: document.getElementById('speechRingFg'),
+        speechRingCount: document.getElementById('speechRingCount'),
+        speechText: document.getElementById('speechText'),
+        speechSub: document.getElementById('speechSub'),
+        speechActions: document.getElementById('speechActions'),
+        speechPrimaryBtn: document.getElementById('speechPrimaryBtn'),
+        speechSecondaryBtn: document.getElementById('speechSecondaryBtn'),
+        speechProgress: document.getElementById('speechProgress'),
+        speechProgressFill: document.getElementById('speechProgressFill'),
+        takeBreakNowBtn: document.getElementById('takeBreakNowBtn'),
+        waterNowBtn: document.getElementById('waterNowBtn'),
+        skipNextBtn: document.getElementById('skipNextBtn'),
+        resetTimersBtn: document.getElementById('resetTimersBtn'),
+        pipToggleBtn: document.getElementById('pipToggleBtn'),
+        pipToggleLabel: document.getElementById('pipToggleLabel'),
+        pipHint: document.getElementById('pipHint'),
+        openSettingsBtn: document.getElementById('openSettingsBtn'),
+        settingsSheet: document.getElementById('settingsSheet'),
+        closeSettingsBtn: document.getElementById('closeSettingsBtn'),
+        cancelSettingsBtn: document.getElementById('cancelSettingsBtn'),
+        settingsForm: document.getElementById('settingsForm'),
+        breakIntervalInput: document.getElementById('breakIntervalInput'),
+        breakDurationInput: document.getElementById('breakDurationInput'),
+        waterIntervalInput: document.getElementById('waterIntervalInput'),
+        settingsAvatarPreview: document.getElementById('settingsAvatarPreview'),
+        avatarFileInput: document.getElementById('avatarFileInput'),
+        resetAvatarBtn: document.getElementById('resetAvatarBtn'),
+        uploadError: document.getElementById('uploadError'),
+        soundToggle: document.getElementById('soundToggle'),
+        notifToggle: document.getElementById('notifToggle'),
+        notifHint: document.getElementById('notifHint'),
+        pinRemindersToggle: document.getElementById('pinRemindersToggle'),
+        macPreviewBtn: document.getElementById('macPreviewBtn'),
+        macPreviewOverlay: document.getElementById('macPreviewOverlay'),
+        macMenuClock: document.getElementById('macMenuClock'),
+        macWindowCloseDot: document.getElementById('macWindowCloseDot'),
+        macPeekAvatar: document.getElementById('macPeekAvatar'),
+        macPeekCard: document.getElementById('macPeekCard'),
+        macPeekKicker: document.getElementById('macPeekKicker'),
+        macPeekTimer: document.getElementById('macPeekTimer'),
+        macPeekTitle: document.getElementById('macPeekTitle'),
+        macPeekPrimaryBtn: document.getElementById('macPeekPrimaryBtn'),
+        macPeekSecondaryBtn: document.getElementById('macPeekSecondaryBtn'),
+        macModeBreakBtn: document.getElementById('macModeBreakBtn'),
+        macModeWaterBtn: document.getElementById('macModeWaterBtn'),
+        macReplayBtn: document.getElementById('macReplayBtn'),
+        macCloseBtn: document.getElementById('macCloseBtn'),
+        pinMenuBarBtn: document.getElementById('pinMenuBarBtn'),
+        menuBarSheet: document.getElementById('menuBarSheet'),
+        closeMenuBarBtn: document.getElementById('closeMenuBarBtn'),
+        doneMenuBarBtn: document.getElementById('doneMenuBarBtn'),
+        copyMenuBarCmdBtn: document.getElementById('copyMenuBarCmdBtn'),
+        downloadSwiftBtn: document.getElementById('downloadSwiftBtn'),
+        downloadAvatarBtn: document.getElementById('downloadAvatarBtn'),
+        menuBarCmd: document.getElementById('menuBarCmd')
+      };
+
+      function persistState() {
+        safeWriteStorage(STORAGE_KEY, JSON.stringify({
+          breakIntervalMin: state.breakIntervalMin,
+          breakDurationSec: state.breakDurationSec,
+          waterIntervalMin: state.waterIntervalMin,
+          soundEnabled: state.soundEnabled,
+          notifEnabled: state.notifEnabled,
+          pinReminders: state.pinReminders,
+          breakDeadline: state.breakDeadline,
+          waterDeadline: state.waterDeadline,
+          breaksToday: state.breaksToday,
+          waterToday: state.waterToday,
+          dayKey: state.dayKey
+        }));
+      }
+
+      var avatarRenderSeq = 0;
+
+      // Render avatar into any slot safely (custom upload or embedded miniature avatar data URL)
+      function renderAvatarInto(container) {
+        container.textContent = '';
+        var src = customAvatarUrl || DEFAULT_AVATAR_DATA_URL;
+        if (src && isValidImageDataUrl(src)) {
+          var img = document.createElement('img');
+          img.src = src;
+          img.alt = 'Reminder avatar';
+          img.referrerPolicy = 'no-referrer';
+          img.draggable = false;
+          img.onerror = function () {
+            container.innerHTML = DEFAULT_AVATAR_SVG;
+          };
+          container.appendChild(img);
+        } else {
+          container.innerHTML = DEFAULT_AVATAR_SVG;
+        }
+      }
+
+      function renderAllAvatars() {
+        renderAvatarInto(els.floatingAvatarStage);
+        renderAvatarInto(els.avatarPreviewSlot);
+        renderAvatarInto(els.settingsAvatarPreview);
+        if (els.macPeekAvatar) {
+          renderAvatarInto(els.macPeekAvatar);
+        }
+        if (pipEls && pipEls.avatar) {
+          renderAvatarInto(pipEls.avatar);
+        }
+        if (customAvatarUrl) {
+          els.resetAvatarBtn.classList.remove('hidden');
+        } else {
+          els.resetAvatarBtn.classList.add('hidden');
+        }
+      }
+
+      function formatClock(ms) {
+        var totalSec = Math.max(0, Math.ceil(ms / 1000));
+        var h = Math.floor(totalSec / 3600);
+        var m = Math.floor((totalSec % 3600) / 60);
+        var s = totalSec % 60;
+        if (h > 0) {
+          return h + ':' + String(m).padStart(2, '0') + ':' + String(s).padStart(2, '0');
+        }
+        return String(m).padStart(2, '0') + ':' + String(s).padStart(2, '0');
+      }
+
+      var SPEECH_RING_CIRC = 2 * Math.PI * 14;
+
+      function showStatus(msg) {
+        // Every message is delivered solely through the avatar's speech bubble
+        if (!activeBreak && !activeWater) {
+          showBubble(msg);
+        }
+      }
+
+      function playWave(withEnter) {
+        var stage = els.floatingAvatarStage;
+        if (avatarAnimTimer) clearTimeout(avatarAnimTimer);
+        stage.classList.remove('is-entering', 'is-idle', 'is-waving');
+        void stage.offsetWidth;
+        if (withEnter) {
+          stage.classList.add('is-entering');
+          avatarAnimTimer = setTimeout(function () {
+            stage.classList.remove('is-entering');
+            stage.classList.add('is-waving');
+            avatarAnimTimer = setTimeout(function () {
+              stage.classList.remove('is-waving');
+              stage.classList.add('is-idle');
+            }, 950);
+          }, 620);
+        } else {
+          stage.classList.add('is-waving');
+          avatarAnimTimer = setTimeout(function () {
+            stage.classList.remove('is-waving');
+            stage.classList.add('is-idle');
+          }, 950);
+        }
+      }
+
+      function clearBubbleReminderChrome() {
+        els.speechBubble.classList.remove('is-reminder');
+        els.speechRingWrap.classList.add('hidden');
+        els.speechSub.classList.add('hidden');
+        els.speechActions.classList.add('hidden');
+        els.speechSecondaryBtn.classList.add('hidden');
+        els.speechProgress.classList.add('hidden');
+      }
+
+      function showBubble(message) {
+        if (activeBreak || activeWater) return;
+        clearBubbleReminderChrome();
+        els.speechText.textContent = message;
+        els.speechBubble.classList.remove('is-visible');
+        void els.speechBubble.offsetWidth;
+        els.speechBubble.classList.add('is-visible');
+        if (bubbleTimer) clearTimeout(bubbleTimer);
+        bubbleTimer = setTimeout(function () {
+          if (!activeBreak && !activeWater) {
+            els.speechBubble.classList.remove('is-visible');
+          }
+        }, 6200);
+      }
+
+      // Optional 0.4s gentle WebAudio chime (only created/played after user gesture)
+      function ensureAudioContext() {
+        try {
+          var AC = window.AudioContext || window.webkitAudioContext;
+          if (!AC) return null;
+          if (!audioCtx) audioCtx = new AC();
+          if (audioCtx.state === 'suspended') {
+            audioCtx.resume().catch(function () {});
+          }
+          return audioCtx;
+        } catch (_e) {
+          return null;
+        }
+      }
+
+      function playChime() {
+        if (!state.soundEnabled) return;
+        var ctx = ensureAudioContext();
+        if (!ctx) return;
+        try {
+          var t = ctx.currentTime;
+          var master = ctx.createGain();
+          master.gain.setValueAtTime(0.0001, t);
+          master.gain.exponentialRampToValueAtTime(0.09, t + 0.03);
+          master.gain.exponentialRampToValueAtTime(0.0001, t + 0.4);
+          master.connect(ctx.destination);
+
+          var osc1 = ctx.createOscillator();
+          osc1.type = 'sine';
+          osc1.frequency.setValueAtTime(659.25, t); // E5
+          osc1.frequency.setValueAtTime(880, t + 0.14); // A5
+          osc1.connect(master);
+          osc1.start(t);
+          osc1.stop(t + 0.41);
+        } catch (_e) {
+          // ignore autoplay/audio errors quietly
+        }
+      }
+
+      function closeActiveNotification() {
+        if (activeNotification) {
+          try { activeNotification.close(); } catch (_e) {}
+          activeNotification = null;
+        }
+      }
+
+      function sendNotification(title, body, tag) {
+        if (!state.notifEnabled) return;
+        if (typeof Notification === 'undefined') return;
+        if (Notification.permission !== 'granted') return;
+        closeActiveNotification();
+        try {
+          var n = new Notification(title, {
+            body: body,
+            tag: tag || 'pause-reminder',
+            requireInteraction: true,
+            renotify: true
+          });
+          n.onclick = function () {
+            try { window.focus(); } catch (_err) {}
+            closeActiveNotification();
+            tick();
+          };
+          n.onclose = function () {
+            if (activeNotification === n) activeNotification = null;
+          };
+          activeNotification = n;
+        } catch (_e) {
+          // ignore environments blocking Notification constructor on file://
+        }
+      }
+
+      function updateNotificationHint() {
+        if (typeof Notification === 'undefined') {
+          els.notifHint.textContent = 'Unavailable in this browser';
+          els.notifToggle.disabled = true;
+          return;
+        }
+        els.notifToggle.disabled = false;
+        if (Notification.permission === 'denied') {
+          els.notifHint.textContent = 'Blocked in browser settings';
+        } else if (state.notifEnabled && Notification.permission === 'granted') {
+          els.notifHint.textContent = 'Stays on screen until clicked';
+        } else {
+          els.notifHint.textContent = 'Off by default';
+        }
+      }
+
+      function supportsPip() {
+        return typeof window.documentPictureInPicture !== 'undefined' &&
+          typeof window.documentPictureInPicture.requestWindow === 'function';
+      }
+
+      function updatePipButtonUI() {
+        if (!supportsPip()) {
+          els.pipToggleBtn.disabled = true;
+          els.pipToggleBtn.classList.remove('is-active');
+          els.pipToggleLabel.textContent = 'Float on top';
+          els.pipHint.textContent = 'Floating window requires Chrome or Edge. Enable Browser notifications to stay visible in all browsers.';
+          els.pipHint.classList.remove('hidden');
+          return;
+        }
+        els.pipToggleBtn.disabled = false;
+        els.pipHint.classList.add('hidden');
+        if (pipWindow && !pipWindow.closed) {
+          els.pipToggleBtn.classList.add('is-active');
+          els.pipToggleLabel.textContent = 'Close floating window';
+        } else {
+          els.pipToggleBtn.classList.remove('is-active');
+          els.pipToggleLabel.textContent = 'Float on top';
+        }
+      }
+
+      function closePipWindow() {
+        if (pipWindow && !pipWindow.closed) {
+          try { pipWindow.close(); } catch (_e) {}
+        }
+        pipWindow = null;
+        pipEls = null;
+        updatePipButtonUI();
+      }
+
+      function syncPipWindow(now) {
+        if (!pipWindow || pipWindow.closed || !pipEls) return;
+        var doc = pipWindow.document;
+        if (activeBreak) {
+          doc.body.className = 'mode-break';
+          pipEls.status.textContent = 'Eye break';
+          pipEls.headline.textContent = 'Look 20 ft away';
+          pipEls.sub.textContent = (state.pinReminders || (document.hidden && !pipWindow))
+            ? 'Click Done when ready'
+            : Math.ceil(activeBreakRemainingMs / 1000) + ' s left';
+          pipEls.primaryBtn.textContent = 'Done';
+          pipEls.secondaryBtn.style.display = 'none';
+          return;
+        }
+        if (activeWater) {
+          doc.body.className = 'mode-water';
+          pipEls.status.textContent = 'Hydrate';
+          pipEls.headline.textContent = 'Drink water';
+          pipEls.sub.textContent = state.pinReminders
+            ? 'Click when finished'
+            : 'Auto-dismisses in ' + Math.ceil(activeWaterRemainingMs / 1000) + ' s';
+          pipEls.primaryBtn.textContent = 'Drink water';
+          pipEls.secondaryBtn.style.display = 'inline-flex';
+          pipEls.secondaryBtn.textContent = 'Snooze 10m';
+          return;
+        }
+        doc.body.className = 'mode-idle';
+        var bRem = Math.max(0, state.breakDeadline - now);
+        var wRem = Math.max(0, state.waterDeadline - now);
+        pipEls.status.textContent = 'Running';
+        pipEls.headline.textContent = formatClock(bRem);
+        pipEls.sub.textContent = 'Break \u00b7 Water ' + formatClock(wRem);
+        pipEls.primaryBtn.textContent = 'Break now';
+        pipEls.secondaryBtn.style.display = 'inline-flex';
+        pipEls.secondaryBtn.textContent = 'Water';
+      }
+
+      function openPipWindow() {
+        if (!supportsPip()) {
+          updatePipButtonUI();
+          return;
+        }
+        if (pipWindow && !pipWindow.closed) {
+          closePipWindow();
+          return;
+        }
+        window.documentPictureInPicture.requestWindow({ width: 290, height: 196 }).then(function (win) {
+          pipWindow = win;
+          var doc = win.document;
+          doc.title = 'Pause';
+          var style = doc.createElement('style');
+          style.textContent =
+            ':root{color-scheme:light dark;--bg:#f5f5f7;--card:#ffffff;--ink:#1d1d1f;--muted:#636368;--line:rgba(0,0,0,.09);--accent:#0071e3;--accent-ink:#fff;--sub:#efeff2}' +
+            '@media(prefers-color-scheme:dark){:root{--bg:#1c1c1e;--card:#26262a;--ink:#f5f5f7;--muted:#a1a1a6;--line:rgba(255,255,255,.1);--accent:#2997ff;--accent-ink:#0b111a;--sub:#323236}}' +
+            '*{box-sizing:border-box}html,body{margin:0;padding:0;height:100%;font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text",system-ui,sans-serif;background:var(--bg);color:var(--ink)}' +
+            'body{padding:12px;display:flex;flex-direction:column;justify-content:space-between;gap:10px}' +
+            'body.mode-break,body.mode-water{background:var(--accent);color:var(--accent-ink)}' +
+            'body.mode-break .sub,body.mode-water .sub,body.mode-break .status,body.mode-water .status{color:inherit;opacity:.85}' +
+            '.top{display:flex;align-items:center;gap:12px;min-width:0}' +
+            '.av{width:64px;height:64px;flex-shrink:0;display:flex;align-items:center;justify-content:center;animation:bob 2.8s ease-in-out infinite}' +
+            '.av img,.av svg{max-width:64px;max-height:64px;width:auto;height:auto;object-fit:contain;display:block}' +
+            '.meta{min-width:0;flex:1}' +
+            '.status{font-size:11px;font-weight:600;color:var(--muted)}' +
+            '.head{font-size:24px;font-weight:700;letter-spacing:-.025em;line-height:1.1;font-variant-numeric:tabular-nums;margin-top:2px}' +
+            '.sub{font-size:12px;color:var(--muted);margin-top:3px;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}' +
+            '.acts{display:flex;gap:8px}' +
+            'button{flex:1;min-height:36px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);font:inherit;font-size:13px;font-weight:600;cursor:pointer;padding:0 10px}' +
+            'button.p{background:var(--accent);color:var(--accent-ink);border-color:transparent}' +
+            'body.mode-break button.p,body.mode-water button.p{background:#fff;color:#0071e3}' +
+            'body.mode-break button.s,body.mode-water button.s{background:rgba(255,255,255,.2);color:inherit;border-color:transparent}' +
+            '@keyframes bob{0%,100%{transform:translateY(0)}50%{transform:translateY(-4px)}}' +
+            '@media(prefers-reduced-motion:reduce){.av{animation:none}}';
+          doc.head.appendChild(style);
+
+          var top = doc.createElement('div');
+          top.className = 'top';
+          var av = doc.createElement('div');
+          av.className = 'av';
+          var meta = doc.createElement('div');
+          meta.className = 'meta';
+          var statusEl = doc.createElement('div');
+          statusEl.className = 'status';
+          var headEl = doc.createElement('div');
+          headEl.className = 'head';
+          var subEl = doc.createElement('div');
+          subEl.className = 'sub';
+          meta.appendChild(statusEl);
+          meta.appendChild(headEl);
+          meta.appendChild(subEl);
+          top.appendChild(av);
+          top.appendChild(meta);
+
+          var acts = doc.createElement('div');
+          acts.className = 'acts';
+          var primaryBtn = doc.createElement('button');
+          primaryBtn.type = 'button';
+          primaryBtn.className = 'p';
+          var secondaryBtn = doc.createElement('button');
+          secondaryBtn.type = 'button';
+          secondaryBtn.className = 's';
+          acts.appendChild(primaryBtn);
+          acts.appendChild(secondaryBtn);
+
+          doc.body.appendChild(top);
+          doc.body.appendChild(acts);
+
+          primaryBtn.addEventListener('click', function () {
+            if (activeBreak) {
+              finishBreakOverlay(true);
+            } else if (activeWater) {
+              handleDrinkWater();
+            } else {
+              ensureAudioContext();
+              startBreakOverlay();
+            }
+          });
+          secondaryBtn.addEventListener('click', function () {
+            if (activeWater) {
+              handleSnoozeWater();
+            } else {
+              ensureAudioContext();
+              startWaterCard();
+            }
+          });
+
+          win.addEventListener('pagehide', function () {
+            pipWindow = null;
+            pipEls = null;
+            updatePipButtonUI();
+          });
+
+          pipEls = {
+            avatar: av,
+            status: statusEl,
+            headline: headEl,
+            sub: subEl,
+            primaryBtn: primaryBtn,
+            secondaryBtn: secondaryBtn
+          };
+          renderAvatarInto(av);
+          updatePipButtonUI();
+          syncPipWindow(Date.now());
+          showStatus('Floating window pinned on top.');
+        }).catch(function () {
+          showStatus('Could not open floating window.');
+        });
+      }
+
+      function isReminderVisibleToUser() {
+        return !document.hidden || Boolean(pipWindow && !pipWindow.closed);
+      }
+
+      function updateDocumentTitle(now) {
+        if (!activeBreak && !activeWater) {
+          if (document.title !== BASE_TITLE) document.title = BASE_TITLE;
+          return;
+        }
+        if (now - lastTitleFlashMs >= 900) {
+          titleFlashOn = !titleFlashOn;
+          lastTitleFlashMs = now;
+        }
+        var label = activeBreak ? 'Eye break!' : 'Drink water';
+        document.title = (titleFlashOn ? '\u25cf ' : '') + label + ' \u2014 Pause';
+      }
+
+      function checkDayRollover() {
+        var current = todayKey();
+        if (state.dayKey !== current) {
+          state.dayKey = current;
+          state.breaksToday = 0;
+          state.waterToday = 0;
+          persistState();
+        }
+      }
+
+      // Break reminder lifecycle — delivered solely via the avatar & its speech bubble (no overlay/screen)
+      function startBreakOverlay() {
+        if (activeBreak) return;
+        if (activeWater) {
+          hideWaterCard();
+          queuedWater = true;
+        }
+        if (bubbleTimer) clearTimeout(bubbleTimer);
+        activeBreak = true;
+        activeBreakRemainingMs = state.breakDurationSec * 1000;
+
+        els.speechBubble.classList.remove('is-visible');
+        els.speechRingWrap.classList.remove('hidden');
+        els.speechRingCount.textContent = String(state.breakDurationSec);
+        els.speechRingFg.style.strokeDashoffset = '0';
+        els.speechText.textContent = 'Look 20 ft away';
+        els.speechSub.textContent = state.pinReminders
+          ? 'Click Done when ready'
+          : state.breakDurationSec + ' s eye break';
+        els.speechSub.classList.remove('hidden');
+        els.speechPrimaryBtn.textContent = 'Done';
+        els.speechSecondaryBtn.classList.add('hidden');
+        els.speechActions.classList.remove('hidden');
+        els.speechProgress.classList.add('hidden');
+        void els.speechBubble.offsetWidth;
+        els.speechBubble.classList.add('is-reminder');
+
+        playWave(true);
+        playChime();
+        sendNotification(
+          'Eye break',
+          'Look 20 feet away for ' + state.breakDurationSec + ' seconds.',
+          'pause-break'
+        );
+        syncPipWindow(Date.now());
+      }
+
+      function finishBreakOverlay(counted) {
+        if (!activeBreak) return;
+        activeBreak = false;
+        activeBreakRemainingMs = 0;
+        closeActiveNotification();
+        clearBubbleReminderChrome();
+        if (counted) {
+          state.breaksToday += 1;
+        }
+        state.breakDeadline = Date.now() + state.breakIntervalMin * 60000;
+        persistState();
+        renderStaticStats();
+        updateDocumentTitle(Date.now());
+        syncPipWindow(Date.now());
+        playWave(false);
+        showBubble(counted ? 'Nice eye break! Back to focus.' : 'Break skipped.');
+        if (queuedWater) {
+          queuedWater = false;
+          setTimeout(function () {
+            startWaterCard();
+          }, 350);
+        }
+      }
+
+      // Water reminder lifecycle — delivered solely via the avatar & its speech bubble (no card box)
+      function startWaterCard() {
+        if (activeBreak) {
+          queuedWater = true;
+          return;
+        }
+        if (activeWater) return;
+        if (bubbleTimer) clearTimeout(bubbleTimer);
+        activeWater = true;
+        activeWaterRemainingMs = WATER_AUTO_MS;
+
+        els.speechBubble.classList.remove('is-visible');
+        els.speechRingWrap.classList.add('hidden');
+        els.speechText.textContent = 'Drink water';
+        els.speechSub.textContent = state.pinReminders
+          ? 'Click when finished'
+          : 'Auto-dismisses in 15s';
+        els.speechSub.classList.remove('hidden');
+        els.speechPrimaryBtn.textContent = 'Drink';
+        els.speechSecondaryBtn.textContent = 'Snooze 10m';
+        els.speechSecondaryBtn.classList.remove('hidden');
+        els.speechActions.classList.remove('hidden');
+        els.speechProgress.classList.remove('hidden');
+        els.speechProgressFill.style.transform = 'scaleX(1)';
+        void els.speechBubble.offsetWidth;
+        els.speechBubble.classList.add('is-reminder');
+
+        playWave(true);
+        playChime();
+        sendNotification('Drink water', 'Take a quick sip to stay hydrated.', 'pause-water');
+        syncPipWindow(Date.now());
+      }
+
+      function hideWaterCard() {
+        activeWater = false;
+        activeWaterRemainingMs = 0;
+        closeActiveNotification();
+        clearBubbleReminderChrome();
+        updateDocumentTitle(Date.now());
+        syncPipWindow(Date.now());
+      }
+
+      function handleDrinkWater() {
+        hideWaterCard();
+        state.waterToday += 1;
+        state.waterDeadline = Date.now() + state.waterIntervalMin * 60000;
+        persistState();
+        renderStaticStats();
+        playWave(false);
+        showBubble('Cheers! Logged a glass of water.');
+      }
+
+      function handleSnoozeWater() {
+        hideWaterCard();
+        state.waterDeadline = Date.now() + SNOOZE_MS;
+        persistState();
+        renderStaticStats();
+        showBubble("Okay, I'll remind you in 10 min.");
+      }
+
+      function handleDismissWater() {
+        hideWaterCard();
+        state.waterDeadline = Date.now() + state.waterIntervalMin * 60000;
+        persistState();
+        showBubble('Water reminder dismissed.');
+      }
+
+      function renderStaticStats() {
+        els.breaksTodayVal.textContent = String(state.breaksToday);
+        els.waterTodayVal.textContent = String(state.waterToday);
+        els.breakMeta.textContent =
+          'Every ' + state.breakIntervalMin + ' min \u00b7 ' + state.breakDurationSec + ' s rest';
+        els.waterMeta.textContent = 'Every ' + state.waterIntervalMin + ' min';
+      }
+
+      // Single timestamp-based scheduler tick (Date.now() deadlines, safe across tab sleep)
+      function tick() {
+        checkDayRollover();
+        var now = Date.now();
+        var deltaMs = Math.min(2000, Math.max(0, now - lastTickMs));
+        lastTickMs = now;
+        var canSeeReminder = isReminderVisibleToUser();
+
+        // Update active eye-break speech bubble countdown (paused while hidden/pinned)
+        if (activeBreak) {
+          if (canSeeReminder && !state.pinReminders) {
+            activeBreakRemainingMs = Math.max(0, activeBreakRemainingMs - deltaMs);
+          }
+          if (activeBreakRemainingMs <= 0 && !state.pinReminders) {
+            finishBreakOverlay(true);
+          } else {
+            var totalMs = state.breakDurationSec * 1000;
+            var ratio = Math.max(0, Math.min(1, activeBreakRemainingMs / totalMs));
+            var secsLeft = Math.ceil(activeBreakRemainingMs / 1000);
+            els.speechRingCount.textContent = String(secsLeft);
+            els.speechRingFg.style.strokeDashoffset = String(SPEECH_RING_CIRC * (1 - ratio));
+            els.speechSub.textContent = state.pinReminders
+              ? 'Click Done when ready'
+              : (canSeeReminder ? secsLeft + ' s eye break' : 'Waiting until you return');
+          }
+        }
+
+        // Update active water speech bubble countdown (paused while hidden/pinned)
+        if (activeWater) {
+          if (canSeeReminder && !state.pinReminders) {
+            activeWaterRemainingMs = Math.max(0, activeWaterRemainingMs - deltaMs);
+          }
+          if (activeWaterRemainingMs <= 0 && !state.pinReminders) {
+            hideWaterCard();
+            state.waterDeadline = now + state.waterIntervalMin * 60000;
+            persistState();
+          } else {
+            els.speechSub.textContent = state.pinReminders
+              ? 'Click when finished'
+              : (canSeeReminder
+                  ? 'Auto-dismisses in ' + Math.ceil(activeWaterRemainingMs / 1000) + 's'
+                  : 'Waiting until you return');
+            var wRatio = state.pinReminders
+              ? 1
+              : Math.max(0, Math.min(1, activeWaterRemainingMs / WATER_AUTO_MS));
+            els.speechProgressFill.style.transform = 'scaleX(' + wRatio.toFixed(4) + ')';
+          }
+        }
+
+        // Check deadlines when not already speaking a reminder
+        if (!activeBreak && now >= state.breakDeadline) {
+          startBreakOverlay();
+        } else if (!activeBreak && !activeWater && now >= state.waterDeadline) {
+          startWaterCard();
+        }
+
+        // Render main countdown cards
+        var breakRem = activeBreak ? 0 : Math.max(0, state.breakDeadline - now);
+        var waterRem = activeWater ? 0 : Math.max(0, state.waterDeadline - now);
+        els.breakCountdown.textContent = formatClock(breakRem);
+        els.waterCountdown.textContent = formatClock(waterRem);
+
+        var breakProgress = Math.max(0, Math.min(1, breakRem / (state.breakIntervalMin * 60000)));
+        var waterProgress = Math.max(0, Math.min(1, waterRem / (state.waterIntervalMin * 60000)));
+        els.breakMiniRing.style.strokeDashoffset = String(MINI_CIRC * (1 - breakProgress));
+        els.waterMiniRing.style.strokeDashoffset = String(MINI_CIRC * (1 - waterProgress));
+
+        updateDocumentTitle(now);
+        syncPipWindow(now);
+      }
+
+      // Settings modal
+      function openSettings() {
+        lastFocusBeforeSettings = document.activeElement;
+        els.breakIntervalInput.value = String(state.breakIntervalMin);
+        els.breakDurationInput.value = String(state.breakDurationSec);
+        els.waterIntervalInput.value = String(state.waterIntervalMin);
+        els.soundToggle.checked = state.soundEnabled;
+        els.notifToggle.checked = state.notifEnabled &&
+          typeof Notification !== 'undefined' &&
+          Notification.permission === 'granted';
+        els.pinRemindersToggle.checked = state.pinReminders;
+        els.uploadError.classList.add('hidden');
+        els.uploadError.textContent = '';
+        updateNotificationHint();
+        els.settingsSheet.classList.remove('hidden');
+        els.breakIntervalInput.focus();
+      }
+
+      function closeSettings() {
+        els.settingsSheet.classList.add('hidden');
+        if (lastFocusBeforeSettings && typeof lastFocusBeforeSettings.focus === 'function') {
+          try { lastFocusBeforeSettings.focus(); } catch (_e) {}
+        }
+        lastFocusBeforeSettings = null;
+      }
+
+      function showUploadError(msg) {
+        els.uploadError.textContent = msg;
+        els.uploadError.classList.remove('hidden');
+      }
+
+      // Event wiring
+      els.openSettingsBtn.addEventListener('click', openSettings);
+      els.closeSettingsBtn.addEventListener('click', closeSettings);
+      els.cancelSettingsBtn.addEventListener('click', closeSettings);
+      els.settingsSheet.addEventListener('click', function (e) {
+        if (e.target === els.settingsSheet) closeSettings();
+      });
+
+      els.settingsForm.addEventListener('submit', function (e) {
+        e.preventDefault();
+        var newBreakMin = clamp(els.breakIntervalInput.value, 1, 60, state.breakIntervalMin);
+        var newBreakSec = clamp(els.breakDurationInput.value, 5, 60, state.breakDurationSec);
+        var newWaterMin = clamp(els.waterIntervalInput.value, 5, 240, state.waterIntervalMin);
+        var now = Date.now();
+
+        if (newBreakMin !== state.breakIntervalMin) {
+          state.breakIntervalMin = newBreakMin;
+          state.breakDeadline = now + newBreakMin * 60000;
+        }
+        state.breakDurationSec = newBreakSec;
+        if (newWaterMin !== state.waterIntervalMin) {
+          state.waterIntervalMin = newWaterMin;
+          state.waterDeadline = now + newWaterMin * 60000;
+        }
+
+        state.soundEnabled = Boolean(els.soundToggle.checked);
+        state.notifEnabled = Boolean(els.notifToggle.checked) &&
+          typeof Notification !== 'undefined' &&
+          Notification.permission === 'granted';
+        state.pinReminders = Boolean(els.pinRemindersToggle.checked);
+
+        persistState();
+        renderStaticStats();
+        tick();
+        closeSettings();
+        showStatus('Settings saved.');
+      });
+
+      // Sound toggle requests/plays preview strictly on user gesture
+      els.soundToggle.addEventListener('change', function () {
+        if (els.soundToggle.checked) {
+          var prev = state.soundEnabled;
+          state.soundEnabled = true;
+          ensureAudioContext();
+          playChime();
+          state.soundEnabled = prev;
+        }
+      });
+
+      // Notification toggle requests permission strictly on user gesture
+      els.notifToggle.addEventListener('change', function () {
+        if (!els.notifToggle.checked) {
+          updateNotificationHint();
+          return;
+        }
+        if (typeof Notification === 'undefined') {
+          els.notifToggle.checked = false;
+          updateNotificationHint();
+          return;
+        }
+        if (Notification.permission === 'granted') {
+          els.notifHint.textContent = 'Enabled';
+          return;
+        }
+        if (Notification.permission === 'denied') {
+          els.notifToggle.checked = false;
+          updateNotificationHint();
+          return;
+        }
+        try {
+          Notification.requestPermission().then(function (perm) {
+            if (perm !== 'granted') {
+              els.notifToggle.checked = false;
+            }
+            els.notifHint.textContent = perm === 'granted' ? 'Enabled' : 'Blocked in browser settings';
+          }).catch(function () {
+            els.notifToggle.checked = false;
+            els.notifHint.textContent = 'Permission unavailable';
+          });
+        } catch (_e) {
+          els.notifToggle.checked = false;
+          els.notifHint.textContent = 'Permission unavailable';
+        }
+      });
+
+      // Avatar image upload -> data URL in localStorage
+      els.avatarFileInput.addEventListener('change', function (e) {
+        var file = e.target.files && e.target.files[0];
+        if (!file) return;
+        els.uploadError.classList.add('hidden');
+        var mime = (file.type || '').toLowerCase();
+        var ext = (file.name || '').split('.').pop().toLowerCase();
+        var extAllowed = ['png', 'jpg', 'jpeg', 'webp', 'svg'].indexOf(ext) !== -1;
+        if (ALLOWED_MIMES.indexOf(mime) === -1 && !(mime === '' && extAllowed)) {
+          showUploadError('Please choose a PNG, JPG, WebP, or SVG image.');
+          e.target.value = '';
+          return;
+        }
+        if (file.size > MAX_AVATAR_BYTES) {
+          showUploadError('Image is larger than 2 MB. Please choose a smaller file.');
+          e.target.value = '';
+          return;
+        }
+        var reader = new FileReader();
+        reader.onerror = function () {
+          showUploadError('Could not read that image file.');
+        };
+        reader.onload = function () {
+          var result = typeof reader.result === 'string' ? reader.result : '';
+          if (!isValidImageDataUrl(result)) {
+            showUploadError('Unsupported image format.');
+            return;
+          }
+          if (!safeWriteStorage(AVATAR_KEY, result)) {
+            showUploadError('Browser storage is full. Try a smaller image.');
+            return;
+          }
+          customAvatarUrl = result;
+          renderAllAvatars();
+          playWave(true);
+          showBubble('New look saved!');
+        };
+        reader.readAsDataURL(file);
+        e.target.value = '';
+      });
+
+      els.resetAvatarBtn.addEventListener('click', function () {
+        customAvatarUrl = null;
+        safeRemoveStorage(AVATAR_KEY);
+        renderAllAvatars();
+        playWave(true);
+        showBubble('Back to the default buddy.');
+      });
+
+      // Manual controls
+      els.takeBreakNowBtn.addEventListener('click', function () {
+        ensureAudioContext();
+        startBreakOverlay();
+      });
+
+      els.waterNowBtn.addEventListener('click', function () {
+        ensureAudioContext();
+        startWaterCard();
+      });
+
+      els.skipNextBtn.addEventListener('click', function () {
+        var now = Date.now();
+        if (state.breakDeadline <= state.waterDeadline) {
+          state.breakDeadline = now + state.breakIntervalMin * 60000;
+          persistState();
+          tick();
+          showStatus('Skipped next eye break.');
+          showBubble('Skipped the next eye break.');
+        } else {
+          state.waterDeadline = now + state.waterIntervalMin * 60000;
+          persistState();
+          tick();
+          showStatus('Skipped next water reminder.');
+          showBubble('Skipped the next water reminder.');
+        }
+      });
+
+      els.resetTimersBtn.addEventListener('click', function () {
+        var now = Date.now();
+        state.breakDeadline = now + state.breakIntervalMin * 60000;
+        state.waterDeadline = now + state.waterIntervalMin * 60000;
+        queuedWater = false;
+        hideWaterCard();
+        persistState();
+        tick();
+        playWave(false);
+        showBubble('Fresh start! Both timers reset.');
+        showStatus('Timers reset.');
+      });
+
+      // Speech-bubble action buttons (sole interactive reminder controls)
+      els.speechPrimaryBtn.addEventListener('click', function () {
+        if (activeBreak) {
+          finishBreakOverlay(true);
+        } else if (activeWater) {
+          handleDrinkWater();
+        }
+      });
+      els.speechSecondaryBtn.addEventListener('click', function () {
+        if (activeWater) {
+          handleSnoozeWater();
+        }
+      });
+
+      // Avatar greeting triggers
+      function triggerGreeting() {
+        var now = Date.now();
+        var minsToBreak = Math.max(1, Math.ceil((state.breakDeadline - now) / 60000));
+        playWave(false);
+        showBubble('Hi! Break in ' + minsToBreak + ' min.');
+      }
+
+      els.floatingAvatarBtn.addEventListener('click', triggerGreeting);
+      els.previewGreetBtn.addEventListener('click', triggerGreeting);
+
+      els.pipToggleBtn.addEventListener('click', openPipWindow);
+
+      // Interactive macOS desktop peek preview controller
+      var macPreviewMode = 'break';
+      var macPeekTimerHandle = null;
+      var macPeekCountdown = 20;
+      var macBobTimer = null;
+
+      function updateMacClock() {
+        var d = new Date();
+        els.macMenuClock.textContent = d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+      }
+
+      function playMacPeek(mode) {
+        macPreviewMode = mode;
+        if (macPeekTimerHandle) {
+          clearInterval(macPeekTimerHandle);
+          macPeekTimerHandle = null;
+        }
+        if (macBobTimer) {
+          clearTimeout(macBobTimer);
+          macBobTimer = null;
+        }
+        els.macModeBreakBtn.classList.toggle('is-active', mode === 'break');
+        els.macModeWaterBtn.classList.toggle('is-active', mode === 'water');
+
+        if (mode === 'break') {
+          macPeekCountdown = state.breakDurationSec;
+          els.macPeekKicker.textContent = 'Eye break';
+          els.macPeekTimer.textContent = macPeekCountdown + 's';
+          els.macPeekTitle.textContent = 'Look 20 feet away for ' + state.breakDurationSec + ' seconds.';
+          els.macPeekPrimaryBtn.textContent = 'Done';
+          els.macPeekSecondaryBtn.classList.add('hidden');
+          macPeekTimerHandle = setInterval(function () {
+            if (macPeekCountdown > 0) {
+              macPeekCountdown -= 1;
+              els.macPeekTimer.textContent = macPeekCountdown + 's';
+            } else {
+              clearInterval(macPeekTimerHandle);
+              macPeekTimerHandle = null;
+            }
+          }, 1000);
+        } else {
+          macPeekCountdown = 15;
+          els.macPeekKicker.textContent = 'Hydration';
+          els.macPeekTimer.textContent = '15s';
+          els.macPeekTitle.textContent = 'Drink water';
+          els.macPeekPrimaryBtn.textContent = 'Drink water';
+          els.macPeekSecondaryBtn.classList.remove('hidden');
+          macPeekTimerHandle = setInterval(function () {
+            if (macPeekCountdown > 0) {
+              macPeekCountdown -= 1;
+              els.macPeekTimer.textContent = macPeekCountdown + 's';
+            } else {
+              clearInterval(macPeekTimerHandle);
+              macPeekTimerHandle = null;
+            }
+          }, 1000);
+        }
+
+        els.macPeekAvatar.classList.remove('is-peeking', 'is-bobbing');
+        els.macPeekCard.classList.remove('is-visible');
+        void els.macPeekAvatar.offsetWidth;
+        els.macPeekAvatar.classList.add('is-peeking');
+        els.macPeekCard.classList.add('is-visible');
+        macBobTimer = setTimeout(function () {
+          els.macPeekAvatar.classList.add('is-bobbing');
+        }, 850);
+      }
+
+      function openMacPreview() {
+        updateMacClock();
+        renderAvatarInto(els.macPeekAvatar);
+        els.macPreviewOverlay.classList.remove('hidden');
+        playMacPeek(macPreviewMode);
+        els.macCloseBtn.focus();
+      }
+
+      function closeMacPreview() {
+        if (macPeekTimerHandle) {
+          clearInterval(macPeekTimerHandle);
+          macPeekTimerHandle = null;
+        }
+        if (macBobTimer) {
+          clearTimeout(macBobTimer);
+          macBobTimer = null;
+        }
+        els.macPreviewOverlay.classList.add('hidden');
+        els.macPreviewBtn.focus();
+      }
+
+      els.macPreviewBtn.addEventListener('click', openMacPreview);
+      els.macCloseBtn.addEventListener('click', closeMacPreview);
+      els.macWindowCloseDot.addEventListener('click', closeMacPreview);
+      els.macModeBreakBtn.addEventListener('click', function () { playMacPeek('break'); });
+      els.macModeWaterBtn.addEventListener('click', function () { playMacPeek('water'); });
+      els.macReplayBtn.addEventListener('click', function () { playMacPeek(macPreviewMode); });
+      els.macPeekPrimaryBtn.addEventListener('click', closeMacPreview);
+      els.macPeekSecondaryBtn.addEventListener('click', closeMacPreview);
+
+      // Pin to macOS menu bar sheet (honest setup + real file downloads & copy command)
+      var MENU_BAR_SWIFT_SOURCE = "import AppKit\nimport SwiftUI\n\n// MARK: - Settings & Persistence\n\nfinal class PauseStore: ObservableObject {\n    @Published var breakIntervalMin: Int {\n        didSet { UserDefaults.standard.set(breakIntervalMin, forKey: \"breakIntervalMin\") }\n    }\n    @Published var breakDurationSec: Int {\n        didSet { UserDefaults.standard.set(breakDurationSec, forKey: \"breakDurationSec\") }\n    }\n    @Published var waterIntervalMin: Int {\n        didSet { UserDefaults.standard.set(waterIntervalMin, forKey: \"waterIntervalMin\") }\n    }\n    @Published var breakDeadline: Date\n    @Published var waterDeadline: Date\n    @Published var breaksToday: Int\n    @Published var waterToday: Int\n    @Published var activeMode: ReminderMode? = nil\n    @Published var remainingOverlaySec: Int = 0\n    @Published var message: String = \"\"\n    @Published var pinUntilDone: Bool {\n        didSet { UserDefaults.standard.set(pinUntilDone, forKey: \"pinUntilDone\") }\n    }\n\n    enum ReminderMode {\n        case eyeBreak\n        case water\n    }\n\n    private var dayKey: String\n\n    init() {\n        let ud = UserDefaults.standard\n        let bi = ud.integer(forKey: \"breakIntervalMin\")\n        let bd = ud.integer(forKey: \"breakDurationSec\")\n        let wi = ud.integer(forKey: \"waterIntervalMin\")\n        let bVal = (1...60).contains(bi) ? bi : 20\n        let dVal = (5...60).contains(bd) ? bd : 20\n        let wVal = (5...240).contains(wi) ? wi : 60\n        let today = Self.makeDayKey()\n        let savedDay = ud.string(forKey: \"dayKey\") ?? today\n        let sameDay = savedDay == today\n\n        self.breakIntervalMin = bVal\n        self.breakDurationSec = dVal\n        self.waterIntervalMin = wVal\n        self.pinUntilDone = ud.bool(forKey: \"pinUntilDone\")\n        self.dayKey = today\n        self.breaksToday = sameDay ? ud.integer(forKey: \"breaksToday\") : 0\n        self.waterToday = sameDay ? ud.integer(forKey: \"waterToday\") : 0\n\n        let now = Date()\n        self.breakDeadline = now.addingTimeInterval(Double(bVal * 60))\n        self.waterDeadline = now.addingTimeInterval(Double(wVal * 60))\n    }\n\n    func saveCounts() {\n        let ud = UserDefaults.standard\n        ud.set(dayKey, forKey: \"dayKey\")\n        ud.set(breaksToday, forKey: \"breaksToday\")\n        ud.set(waterToday, forKey: \"waterToday\")\n    }\n\n    func checkDayRollover() {\n        let today = Self.makeDayKey()\n        if dayKey != today {\n            dayKey = today\n            breaksToday = 0\n            waterToday = 0\n            saveCounts()\n        }\n    }\n\n    static func makeDayKey() -> String {\n        let f = DateFormatter()\n        f.dateFormat = \"yyyy-MM-dd\"\n        return f.string(from: Date())\n    }\n}\n\n// MARK: - Non-activating Floating Avatar Panel (zero dimming, all Spaces)\n\nfinal class PeekPanel: NSPanel {\n    init(contentRect: NSRect) {\n        super.init(\n            contentRect: contentRect,\n            styleMask: [.borderless, .nonactivatingPanel],\n            backing: .buffered,\n            defer: false\n        )\n        isFloatingPanel = true\n        level = .floating\n        backgroundColor = .clear\n        isOpaque = false\n        hasShadow = false\n        ignoresMouseEvents = false\n        collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary]\n        isReleasedWhenClosed = false\n    }\n\n    override var canBecomeKey: Bool { false }\n    override var canBecomeMain: Bool { false }\n}\n\n// MARK: - Avatar-only SwiftUI View (no background screen or overlay)\n\nstruct AvatarPeekView: View {\n    @ObservedObject var store: PauseStore\n    let avatarImage: NSImage?\n    let onDoneBreak: () -> Void\n    let onDrinkWater: () -> Void\n    let onSnoozeWater: () -> Void\n\n    @State private var appeared = false\n\n    var body: some View {\n        HStack(alignment: .bottom, spacing: 8) {\n            Spacer(minLength: 0)\n\n            // Speech bubble (sole message surface)\n            VStack(alignment: .leading, spacing: 8) {\n                HStack(spacing: 8) {\n                    if store.activeMode == .eyeBreak && !store.pinUntilDone {\n                        Text(\"\\(store.remainingOverlaySec)s\")\n                            .font(.system(size: 12, weight: .bold, design: .rounded))\n                            .monospacedDigit()\n                            .padding(.horizontal, 7)\n                            .padding(.vertical, 3)\n                            .background(Color.accentColor.opacity(0.14))\n                            .clipShape(Capsule())\n                    }\n                    Text(store.message)\n                        .font(.system(size: 13, weight: .semibold))\n                        .foregroundColor(.primary)\n                        .fixedSize(horizontal: false, vertical: true)\n                }\n\n                HStack(spacing: 6) {\n                    if store.activeMode == .eyeBreak {\n                        Button(\"Done\", action: onDoneBreak)\n                            .buttonStyle(.borderedProminent)\n                            .controlSize(.small)\n                    } else if store.activeMode == .water {\n                        Button(\"Drink\", action: onDrinkWater)\n                            .buttonStyle(.borderedProminent)\n                            .controlSize(.small)\n                        Button(\"Snooze 10m\", action: onSnoozeWater)\n                            .buttonStyle(.bordered)\n                            .controlSize(.small)\n                    }\n                }\n            }\n            .padding(.horizontal, 12)\n            .padding(.vertical, 10)\n            .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 14, style: .continuous))\n            .overlay(\n                RoundedRectangle(cornerRadius: 14, style: .continuous)\n                    .stroke(Color.primary.opacity(0.08), lineWidth: 1)\n            )\n            .shadow(color: .black.opacity(0.18), radius: 12, x: 0, y: 6)\n            .padding(.bottom, 54)\n            .opacity(appeared ? 1 : 0)\n            .offset(x: appeared ? 0 : 18)\n\n            // Miniature cutout avatar peeking from the right screen edge\n            Group {\n                if let img = avatarImage {\n                    Image(nsImage: img)\n                        .resizable()\n                        .scaledToFit()\n                        .frame(width: 148, height: 170)\n                } else {\n                    Image(systemName: \"figure.wave.circle.fill\")\n                        .resizable()\n                        .scaledToFit()\n                        .frame(width: 96, height: 96)\n                        .foregroundColor(.accentColor)\n                }\n            }\n            .shadow(color: .black.opacity(0.28), radius: 14, x: 0, y: 8)\n            .offset(x: appeared ? 10 : 120)\n        }\n        .padding(.trailing, 0)\n        .frame(width: 390, height: 196, alignment: .bottomTrailing)\n        .onAppear {\n            withAnimation(.spring(response: 0.45, dampingFraction: 0.72)) {\n                appeared = true\n            }\n        }\n    }\n}\n\n// MARK: - Menu Bar App Delegate\n\nfinal class AppDelegate: NSObject, NSApplicationDelegate {\n    private var statusItem: NSStatusItem!\n    private let store = PauseStore()\n    private var panel: PeekPanel?\n    private var timer: Timer?\n    private var avatarImage: NSImage?\n    private var queuedWater = false\n\n    private let menuBreakItem = NSMenuItem(title: \"Next eye break: --:--\", action: nil, keyEquivalent: \"\")\n    private let menuWaterItem = NSMenuItem(title: \"Next water: --:--\", action: nil, keyEquivalent: \"\")\n    private let menuStatsItem = NSMenuItem(title: \"Today: 0 breaks · 0 water\", action: nil, keyEquivalent: \"\")\n    private let menuPinItem = NSMenuItem(title: \"Keep until I click Done\", action: #selector(togglePin), keyEquivalent: \"\")\n\n    func applicationDidFinishLaunching(_ notification: Notification) {\n        NSApp.setActivationPolicy(.accessory) // Menu bar only, no Dock icon\n        avatarImage = loadAvatarImage()\n        setupStatusBar()\n\n        timer = Timer.scheduledTimer(withTimeInterval: 0.5, repeats: true) { [weak self] _ in\n            self?.tick()\n        }\n        if let t = timer {\n            RunLoop.main.add(t, forMode: .common)\n        }\n        tick()\n    }\n\n    private func loadAvatarImage() -> NSImage? {\n        let exeDir = URL(fileURLWithPath: CommandLine.arguments[0]).deletingLastPathComponent()\n        let cwd = URL(fileURLWithPath: FileManager.default.currentDirectoryPath)\n        let names = [\"avatar.png\", \"avatar.webp\"]\n        for dir in [exeDir, cwd] {\n            for name in names {\n                let url = dir.appendingPathComponent(name)\n                if let img = NSImage(contentsOf: url) {\n                    return img\n                }\n            }\n        }\n        return nil\n    }\n\n    private func setupStatusBar() {\n        statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)\n        if let button = statusItem.button {\n            button.image = NSImage(systemSymbolName: \"eye\", accessibilityDescription: \"Pause\")\n            button.imagePosition = .imageLeading\n            button.title = \"\"\n        }\n\n        let menu = NSMenu()\n        menuBreakItem.isEnabled = false\n        menuWaterItem.isEnabled = false\n        menuStatsItem.isEnabled = false\n        menu.addItem(menuBreakItem)\n        menu.addItem(menuWaterItem)\n        menu.addItem(menuStatsItem)\n        menu.addItem(.separator())\n\n        menu.addItem(withTitle: \"Take break now\", action: #selector(breakNow), keyEquivalent: \"b\")\n        menu.addItem(withTitle: \"Water now\", action: #selector(waterNow), keyEquivalent: \"w\")\n        menu.addItem(withTitle: \"Skip next\", action: #selector(skipNext), keyEquivalent: \"s\")\n        menu.addItem(withTitle: \"Reset timers\", action: #selector(resetTimers), keyEquivalent: \"r\")\n        menu.addItem(.separator())\n\n        menuPinItem.state = store.pinUntilDone ? .on : .off\n        menu.addItem(menuPinItem)\n        menu.addItem(.separator())\n        menu.addItem(withTitle: \"Quit Pause\", action: #selector(quitApp), keyEquivalent: \"q\")\n\n        for item in menu.items where item.action != nil {\n            item.target = self\n        }\n        statusItem.menu = menu\n    }\n\n    private func formatClock(_ seconds: TimeInterval) -> String {\n        let s = max(0, Int(ceil(seconds)))\n        return String(format: \"%02d:%02d\", s / 60, s % 60)\n    }\n\n    private func tick() {\n        store.checkDayRollover()\n        let now = Date()\n\n        // Update active reminder countdown (never blocks or dims screen)\n        if let mode = store.activeMode {\n            if !store.pinUntilDone {\n                if store.remainingOverlaySec > 0 {\n                    // Decrement roughly once per second via timestamp comparison\n                    if let target = activeEndTime {\n                        let left = max(0, Int(ceil(target.timeIntervalSince(now))))\n                        store.remainingOverlaySec = left\n                        if left == 0 {\n                            if mode == .eyeBreak {\n                                finishBreak(counted: true)\n                            } else {\n                                dismissWater(logged: false, snooze: false)\n                            }\n                        }\n                    }\n                }\n            }\n        } else {\n            if now >= store.breakDeadline {\n                showBreakPeek()\n            } else if now >= store.waterDeadline {\n                showWaterPeek()\n            }\n        }\n\n        let bRem = max(0, store.breakDeadline.timeIntervalSince(now))\n        let wRem = max(0, store.waterDeadline.timeIntervalSince(now))\n        menuBreakItem.title = \"Next eye break: \\(formatClock(bRem))\"\n        menuWaterItem.title = \"Next water: \\(formatClock(wRem))\"\n        menuStatsItem.title = \"Today: \\(store.breaksToday) breaks · \\(store.waterToday) water\"\n\n        if let button = statusItem.button {\n            button.title = store.activeMode == nil ? \" \\(formatClock(min(bRem, wRem)))\" : \" •\"\n        }\n    }\n\n    private var activeEndTime: Date? = nil\n\n    private func showPanel() {\n        guard let screen = NSScreen.main ?? NSScreen.screens.first else { return }\n        let width: CGFloat = 390\n        let height: CGFloat = 196\n        let originX = screen.visibleFrame.maxX - width\n        let originY = screen.visibleFrame.minY + 18\n        let rect = NSRect(x: originX, y: originY, width: width, height: height)\n\n        if panel == nil {\n            panel = PeekPanel(contentRect: rect)\n        } else {\n            panel?.setFrame(rect, display: true)\n        }\n\n        let view = AvatarPeekView(\n            store: store,\n            avatarImage: avatarImage,\n            onDoneBreak: { [weak self] in self?.finishBreak(counted: true) },\n            onDrinkWater: { [weak self] in self?.dismissWater(logged: true, snooze: false) },\n            onSnoozeWater: { [weak self] in self?.dismissWater(logged: false, snooze: true) }\n        )\n        panel?.contentView = NSHostingView(rootView: view)\n        panel?.orderFrontRegardless()\n    }\n\n    private func hidePanel() {\n        panel?.orderOut(nil)\n        activeEndTime = nil\n    }\n\n    private func showBreakPeek() {\n        if store.activeMode == .water {\n            queuedWater = true\n        }\n        store.activeMode = .eyeBreak\n        store.remainingOverlaySec = store.breakDurationSec\n        store.message = \"Look 20 ft away\"\n        activeEndTime = store.pinUntilDone ? nil : Date().addingTimeInterval(Double(store.breakDurationSec))\n        showPanel()\n    }\n\n    private func showWaterPeek() {\n        if store.activeMode == .eyeBreak {\n            queuedWater = true\n            return\n        }\n        store.activeMode = .water\n        store.remainingOverlaySec = 15\n        store.message = \"Drink water\"\n        activeEndTime = store.pinUntilDone ? nil : Date().addingTimeInterval(15)\n        showPanel()\n    }\n\n    private func finishBreak(counted: Bool) {\n        if counted {\n            store.breaksToday += 1\n            store.saveCounts()\n        }\n        store.activeMode = nil\n        store.breakDeadline = Date().addingTimeInterval(Double(store.breakIntervalMin * 60))\n        hidePanel()\n        if queuedWater {\n            queuedWater = false\n            DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { [weak self] in\n                self?.showWaterPeek()\n            }\n        }\n    }\n\n    private func dismissWater(logged: Bool, snooze: Bool) {\n        if logged {\n            store.waterToday += 1\n            store.saveCounts()\n        }\n        store.activeMode = nil\n        store.waterDeadline = Date().addingTimeInterval(snooze ? 600 : Double(store.waterIntervalMin * 60))\n        hidePanel()\n    }\n\n    @objc private func breakNow() { showBreakPeek() }\n    @objc private func waterNow() { showWaterPeek() }\n\n    @objc private func skipNext() {\n        if store.breakDeadline <= store.waterDeadline {\n            store.breakDeadline = Date().addingTimeInterval(Double(store.breakIntervalMin * 60))\n        } else {\n            store.waterDeadline = Date().addingTimeInterval(Double(store.waterIntervalMin * 60))\n        }\n        tick()\n    }\n\n    @objc private func resetTimers() {\n        let now = Date()\n        store.breakDeadline = now.addingTimeInterval(Double(store.breakIntervalMin * 60))\n        store.waterDeadline = now.addingTimeInterval(Double(store.waterIntervalMin * 60))\n        store.activeMode = nil\n        queuedWater = false\n        hidePanel()\n        tick()\n    }\n\n    @objc private func togglePin() {\n        store.pinUntilDone.toggle()\n        menuPinItem.state = store.pinUntilDone ? .on : .off\n    }\n\n    @objc private func quitApp() {\n        NSApp.terminate(nil)\n    }\n}\n\nlet app = NSApplication.shared\nlet delegate = AppDelegate()\napp.delegate = delegate\napp.run()\n";
+      var MENU_BAR_BUILD_CMD = 'swiftc -O PauseMenuBar.swift -o PauseMenuBar -framework AppKit -framework SwiftUI && ./PauseMenuBar';
+      var lastFocusBeforeMenuBar = null;
+
+      function openMenuBarSheet() {
+        lastFocusBeforeMenuBar = document.activeElement;
+        els.menuBarSheet.classList.remove('hidden');
+        els.copyMenuBarCmdBtn.focus();
+      }
+
+      function closeMenuBarSheet() {
+        els.menuBarSheet.classList.add('hidden');
+        if (lastFocusBeforeMenuBar && typeof lastFocusBeforeMenuBar.focus === 'function') {
+          try { lastFocusBeforeMenuBar.focus(); } catch (_e) {}
+        }
+        lastFocusBeforeMenuBar = null;
+      }
+
+      function triggerDownload(blob, filename) {
+        var url = URL.createObjectURL(blob);
+        var a = document.createElement('a');
+        a.href = url;
+        a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(function () {
+          try { URL.revokeObjectURL(url); } catch (_e) {}
+        }, 1500);
+      }
+
+      function copyTextFallback(text) {
+        var ta = document.createElement('textarea');
+        ta.value = text;
+        ta.setAttribute('readonly', '');
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        var ok = false;
+        try { ok = document.execCommand('copy'); } catch (_e) {}
+        ta.remove();
+        return ok;
+      }
+
+      els.pinMenuBarBtn.addEventListener('click', openMenuBarSheet);
+      els.closeMenuBarBtn.addEventListener('click', closeMenuBarSheet);
+      els.doneMenuBarBtn.addEventListener('click', closeMenuBarSheet);
+      els.menuBarSheet.addEventListener('click', function (e) {
+        if (e.target === els.menuBarSheet) closeMenuBarSheet();
+      });
+
+      els.copyMenuBarCmdBtn.addEventListener('click', function () {
+        var done = function () {
+          els.copyMenuBarCmdBtn.textContent = 'Copied!';
+          showBubble('Build command copied.');
+          setTimeout(function () {
+            els.copyMenuBarCmdBtn.textContent = 'Copy build command';
+          }, 2200);
+        };
+        if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+          navigator.clipboard.writeText(MENU_BAR_BUILD_CMD).then(done).catch(function () {
+            if (copyTextFallback(MENU_BAR_BUILD_CMD)) done();
+            else showBubble('Select the command box to copy.');
+          });
+        } else if (copyTextFallback(MENU_BAR_BUILD_CMD)) {
+          done();
+        } else {
+          showBubble('Select the command box to copy.');
+        }
+      });
+
+      els.downloadSwiftBtn.addEventListener('click', function () {
+        var blob = new Blob([MENU_BAR_SWIFT_SOURCE], { type: 'text/plain;charset=utf-8' });
+        triggerDownload(blob, 'PauseMenuBar.swift');
+        showBubble('Downloaded PauseMenuBar.swift.');
+      });
+
+      els.downloadAvatarBtn.addEventListener('click', function () {
+        var dataUrl = customAvatarUrl || DEFAULT_AVATAR_DATA_URL;
+        var parts = dataUrl.split(',');
+        var mimeMatch = (parts[0] || '').match(/data:(image\/[a-z0-9+.-]+)/i);
+        var mime = mimeMatch ? mimeMatch[1] : 'image/webp';
+        var ext = mime === 'image/png' ? 'png' : (mime === 'image/jpeg' ? 'jpg' : (mime === 'image/svg+xml' ? 'svg' : 'webp'));
+        var binary = atob(parts[1] || '');
+        var bytes = new Uint8Array(binary.length);
+        for (var i = 0; i < binary.length; i += 1) {
+          bytes[i] = binary.charCodeAt(i);
+        }
+        triggerDownload(new Blob([bytes], { type: mime }), 'avatar.' + ext);
+        showBubble('Downloaded avatar.' + ext + '.');
+      });
+
+      // Keyboard Escape handling
+      document.addEventListener('keydown', function (e) {
+        if (e.key !== 'Escape') return;
+        if (!els.menuBarSheet.classList.contains('hidden')) {
+          closeMenuBarSheet();
+        } else if (!els.macPreviewOverlay.classList.contains('hidden')) {
+          closeMacPreview();
+        } else if (!els.settingsSheet.classList.contains('hidden')) {
+          closeSettings();
+        } else if (activeBreak) {
+          finishBreakOverlay(true);
+        }
+      });
+
+      // Catch up immediately after tab sleep or window switch
+      document.addEventListener('visibilitychange', function () {
+        lastTickMs = Date.now();
+        tick();
+      });
+      window.addEventListener('focus', function () {
+        lastTickMs = Date.now();
+        tick();
+      });
+      window.addEventListener('pageshow', tick);
+
+      // Inline Blob Web Worker reduces background-tab throttling; falls back cleanly on strict file://
+      function startBackgroundWorker() {
+        if (typeof Worker === 'undefined' || typeof Blob === 'undefined' || typeof URL === 'undefined') {
+          return;
+        }
+        try {
+          var src = 'setInterval(function(){postMessage(1);},500);';
+          var blob = new Blob([src], { type: 'text/javascript' });
+          var workerUrl = URL.createObjectURL(blob);
+          bgWorker = new Worker(workerUrl);
+          var revoked = false;
+          bgWorker.onmessage = function () {
+            if (!revoked) {
+              revoked = true;
+              try { URL.revokeObjectURL(workerUrl); } catch (_err) {}
+            }
+            tick();
+          };
+        } catch (_e) {
+          bgWorker = null;
+        }
+      }
+
+      // Initial boot
+      persistState();
+      renderAllAvatars();
+      renderStaticStats();
+      updatePipButtonUI();
+      tick();
+      playWave(true);
+      showBubble('Ready! Break in ' + Math.max(1, Math.ceil((state.breakDeadline - Date.now()) / 60000)) + ' min.');
+      startBackgroundWorker();
+      setInterval(tick, 250);
+    })();
+  </script>
+</body>
+</html>
