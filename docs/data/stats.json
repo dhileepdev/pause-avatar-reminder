@@ -1,20 +1,20 @@
 {
-  "repository": null,
-  "updatedAt": null,
+  "repository": "dhileepdev/pause-avatar-reminder",
+  "updatedAt": "2026-12-31T19:20:50.341Z",
   "downloads": {
-    "total": null,
+    "total": 0,
     "byAsset": [],
     "latestRelease": null
   },
   "views": {
     "last14Days": null,
     "uniqueLast14Days": null,
-    "daily": []
+    "daily": [],
+    "note": "Add repository secret STATS_GITHUB_TOKEN (Administration: Read) to track GitHub traffic views."
   },
   "github": {
-    "stars": null,
-    "forks": null,
-    "watchers": null
-  },
-  "note": "Populated automatically by .github/workflows/update-stats.yml once pushed to GitHub."
+    "stars": 0,
+    "forks": 0,
+    "watchers": 0
+  }
 }
