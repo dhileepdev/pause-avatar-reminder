@@ -1,0 +1,1371 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Pause — Screen Break &amp; Water Reminder</title>
+  <meta name="description" content="A calm, local-first 20-20-20 eye-break and hydration reminder with a floating avatar, custom focus presets, and a native macOS menu bar companion." />
+  <meta property="og:title" content="Pause — Screen Break &amp; Water Reminder" />
+  <meta property="og:description" content="Calm screen breaks, hydration tracking, and a native macOS menu bar companion. Local-first with real GitHub release download and view tracking." />
+  <meta property="og:type" content="website" />
+  <meta property="og:image" content="./assets/pause-hero.jpg" />
+  <link rel="icon" type="image/png" href="./assets/pause-logo-icon.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@600;700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg: #f8fafc;
+      --surface: #ffffff;
+      --surface-subtle: #f1f5f9;
+      --text: #0f172a;
+      --text-muted: #475569;
+      --border: #e2e8f0;
+      --border-strong: #cbd5e1;
+      --accent: #0071e3;
+      --accent-hover: #005bb5;
+      --accent-soft: #e0f0ff;
+      --accent-ink: #ffffff;
+      --bar-fill: #0071e3;
+      --bar-track: #e2e8f0;
+      --danger: #b91c1c;
+      --radius-lg: 20px;
+      --radius-md: 14px;
+      --radius-sm: 10px;
+      --font-display: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      --font-body: "DM Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+    }
+
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #0b1120;
+        --surface: #111827;
+        --surface-subtle: #182235;
+        --text: #f1f5f9;
+        --text-muted: #94a3b8;
+        --border: #1e293b;
+        --border-strong: #334155;
+        --accent: #3b82f6;
+        --accent-hover: #60a5fa;
+        --accent-soft: rgba(59, 130, 246, 0.16);
+        --accent-ink: #ffffff;
+        --bar-fill: #3b82f6;
+        --bar-track: #1e293b;
+        --danger: #fca5a5;
+      }
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+
+    html {
+      scroll-behavior: smooth;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      html { scroll-behavior: auto; }
+      *, *::before, *::after { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; }
+    }
+
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--font-body);
+      font-size: 15.5px;
+      line-height: 1.6;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    a {
+      color: inherit;
+      text-decoration: none;
+    }
+
+    button {
+      font: inherit;
+      color: inherit;
+      cursor: pointer;
+    }
+
+    :focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
+    }
+
+    .container {
+      width: min(1160px, 100% - 40px);
+      margin-inline: auto;
+    }
+
+    /* 3-zone Top Bar Contract */
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      background: color-mix(in srgb, var(--bg) 88%, transparent);
+      backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--border);
+    }
+
+    .topbar-inner {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 32px;
+      min-height: 64px;
+    }
+
+    .brand {
+      font-family: var(--font-display);
+      font-size: 19px;
+      font-weight: 700;
+      letter-spacing: -0.025em;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    .topnav {
+      display: flex;
+      align-items: center;
+      gap: 28px;
+    }
+
+    .topnav a {
+      font-size: 14px;
+      font-weight: 500;
+      color: var(--text-muted);
+      white-space: nowrap;
+      flex-shrink: 0;
+      padding: 6px 0;
+      border-bottom: 1.5px solid transparent;
+      transition: color 160ms ease, border-color 160ms ease;
+    }
+
+    .topnav a:hover {
+      color: var(--text);
+      border-bottom-color: var(--border-strong);
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 40px;
+      padding: 0 18px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border-strong);
+      background: var(--surface);
+      color: var(--text);
+      font-size: 14px;
+      font-weight: 600;
+      white-space: nowrap;
+      flex-shrink: 0;
+      transition: background-color 160ms ease, border-color 160ms ease, transform 140ms ease;
+    }
+
+    .btn:hover {
+      background: var(--surface-subtle);
+      border-color: var(--text-muted);
+    }
+
+    .btn:active {
+      transform: translateY(1px);
+    }
+
+    .btn-primary {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: var(--accent-ink);
+    }
+
+    .btn-primary:hover {
+      background: var(--accent-hover);
+      border-color: var(--accent-hover);
+    }
+
+    /* Hero */
+    .hero {
+      padding: 64px 0 56px;
+    }
+
+    .hero-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1.02fr) minmax(0, 1fr);
+      gap: 48px;
+      align-items: stretch;
+    }
+
+    .hero-copy {
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      gap: 20px;
+    }
+
+    .logo-lockup {
+      width: 68px;
+      height: 68px;
+      border-radius: 16px;
+      background: #ffffff;
+      border: 1px solid var(--border);
+      display: grid;
+      place-items: center;
+      padding: 6px;
+    }
+
+    .logo-lockup img {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      display: block;
+    }
+
+    h1 {
+      margin: 0;
+      font-family: var(--font-display);
+      font-size: clamp(2.25rem, 4vw, 3.5rem);
+      font-weight: 700;
+      line-height: 1.08;
+      letter-spacing: -0.03em;
+      text-wrap: balance;
+    }
+
+    .hero-lead {
+      margin: 0;
+      max-width: 50ch;
+      font-size: 16.5px;
+      line-height: 1.6;
+      color: var(--text-muted);
+    }
+
+    .hero-actions {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 16px;
+      padding-top: 4px;
+    }
+
+    .text-link {
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--accent);
+      white-space: nowrap;
+      padding: 8px 4px;
+      border-bottom: 1.5px solid transparent;
+      transition: border-color 160ms ease;
+    }
+
+    .text-link:hover {
+      border-bottom-color: var(--accent);
+    }
+
+    .meta-line {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+      font-size: 13px;
+      color: var(--text-muted);
+    }
+
+    .hero-media {
+      position: relative;
+      border-radius: var(--radius-lg);
+      overflow: hidden;
+      border: 1px solid var(--border);
+      background: linear-gradient(135deg, var(--surface-subtle), var(--accent-soft));
+      min-height: 360px;
+    }
+
+    .hero-media img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      object-position: 62% center;
+      display: block;
+    }
+
+    /* Section chrome */
+    section.block {
+      padding: 56px 0;
+      border-top: 1px solid var(--border);
+    }
+
+    .section-head {
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 24px;
+      flex-wrap: wrap;
+      margin-bottom: 28px;
+    }
+
+    .section-head h2 {
+      margin: 0 0 6px;
+      font-family: var(--font-display);
+      font-size: clamp(1.5rem, 2.5vw, 2.05rem);
+      font-weight: 700;
+      letter-spacing: -0.025em;
+      line-height: 1.15;
+    }
+
+    .section-head p {
+      margin: 0;
+      max-width: 60ch;
+      color: var(--text-muted);
+      font-size: 15px;
+    }
+
+    /* Repo connection toolbar */
+    .repo-bar {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .repo-input {
+      min-width: 240px;
+      min-height: 40px;
+      padding: 0 12px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border-strong);
+      background: var(--surface);
+      color: var(--text);
+      font-family: var(--font-mono);
+      font-size: 13px;
+    }
+
+    .repo-input::placeholder {
+      color: var(--text-muted);
+      font-family: var(--font-body);
+    }
+
+    .stats-source {
+      margin: 0 0 20px;
+      font-size: 13px;
+      color: var(--text-muted);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .stats-source strong {
+      color: var(--text);
+      font-weight: 600;
+    }
+
+    .stats-source.is-error {
+      color: var(--danger);
+    }
+
+    /* 4-column metric strip */
+    .metrics-strip {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      background: var(--surface);
+      overflow: hidden;
+      margin-bottom: 24px;
+    }
+
+    .metric-cell {
+      padding: 22px 24px;
+      border-right: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      min-width: 0;
+    }
+
+    .metric-cell:last-child {
+      border-right: none;
+    }
+
+    .metric-label {
+      font-size: 13px;
+      font-weight: 500;
+      color: var(--text-muted);
+    }
+
+    .metric-value {
+      font-family: var(--font-mono);
+      font-size: clamp(1.6rem, 2.4vw, 2.1rem);
+      font-weight: 600;
+      line-height: 1.1;
+      letter-spacing: -0.02em;
+      font-variant-numeric: tabular-nums;
+      color: var(--text);
+    }
+
+    .metric-note {
+      font-size: 12px;
+      color: var(--text-muted);
+      line-height: 1.35;
+    }
+
+    /* Split analytics grid: views chart + release assets */
+    .tracking-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
+      gap: 24px;
+      align-items: stretch;
+    }
+
+    .panel {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 24px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+      min-width: 0;
+    }
+
+    .panel-head {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .panel-head h3 {
+      margin: 0;
+      font-family: var(--font-display);
+      font-size: 17px;
+      font-weight: 700;
+      letter-spacing: -0.015em;
+    }
+
+    .panel-head span {
+      font-size: 12.5px;
+      color: var(--text-muted);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .chart-wrap {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      justify-content: flex-end;
+      min-height: 180px;
+    }
+
+    .bars-row {
+      display: grid;
+      grid-template-columns: repeat(14, minmax(0, 1fr));
+      gap: 6px;
+      align-items: end;
+      height: 150px;
+      padding-bottom: 10px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .bar-col {
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+      justify-content: flex-end;
+      align-items: center;
+      position: relative;
+    }
+
+    .bar-fill {
+      width: 100%;
+      border-radius: 4px 4px 2px 2px;
+      background: var(--bar-fill);
+      min-height: 3px;
+      transition: opacity 150ms ease;
+    }
+
+    .bar-col:hover .bar-fill {
+      opacity: 0.78;
+    }
+
+    .chart-axis {
+      display: flex;
+      justify-content: space-between;
+      padding-top: 8px;
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      color: var(--text-muted);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .empty-state {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      gap: 8px;
+      padding: 24px;
+      border-radius: var(--radius-sm);
+      background: var(--surface-subtle);
+      color: var(--text-muted);
+      font-size: 13.5px;
+      line-height: 1.5;
+    }
+
+    .empty-state strong {
+      color: var(--text);
+      font-size: 14px;
+    }
+
+    .empty-state code {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      color: var(--text);
+    }
+
+    /* Asset table */
+    .table-wrap {
+      overflow-x: auto;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13.5px;
+    }
+
+    th, td {
+      padding: 11px 8px;
+      text-align: left;
+      border-bottom: 1px solid var(--border);
+      vertical-align: middle;
+    }
+
+    tr:last-child td {
+      border-bottom: none;
+    }
+
+    th {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-muted);
+      white-space: nowrap;
+    }
+
+    td.num, th.num {
+      text-align: right;
+      font-family: var(--font-mono);
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+
+    td a.asset-link {
+      color: var(--accent);
+      font-weight: 500;
+    }
+
+    td a.asset-link:hover {
+      text-decoration: underline;
+    }
+
+    /* Asymmetric Capabilities Bento */
+    .bento-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 20px;
+    }
+
+    .bento-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 26px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .bento-card.is-wide {
+      grid-column: span 2;
+    }
+
+    .bento-card h3 {
+      margin: 0;
+      font-family: var(--font-display);
+      font-size: 18px;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+    }
+
+    .bento-card p {
+      margin: 0;
+      color: var(--text-muted);
+      font-size: 14.5px;
+      max-width: 58ch;
+    }
+
+    /* Install section */
+    .install-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+      gap: 24px;
+    }
+
+    .code-box {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 14px 16px;
+      border-radius: var(--radius-sm);
+      background: var(--surface-subtle);
+      border: 1px solid var(--border);
+    }
+
+    .code-box code {
+      font-family: var(--font-mono);
+      font-size: 12.5px;
+      color: var(--text);
+      overflow-x: auto;
+      white-space: nowrap;
+    }
+
+    .steps-list {
+      margin: 0;
+      padding-left: 18px;
+      color: var(--text-muted);
+      font-size: 14.5px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .steps-list strong {
+      color: var(--text);
+    }
+
+    /* Footer */
+    footer {
+      border-top: 1px solid var(--border);
+      padding: 36px 0 48px;
+      color: var(--text-muted);
+      font-size: 13.5px;
+    }
+
+    .footer-inner {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 24px;
+      flex-wrap: wrap;
+    }
+
+    .footer-brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      font-family: var(--font-display);
+      font-weight: 700;
+      color: var(--text);
+    }
+
+    .footer-brand img {
+      width: 28px;
+      height: 28px;
+      object-fit: contain;
+    }
+
+    .footer-links {
+      display: flex;
+      align-items: center;
+      gap: 20px;
+      flex-wrap: wrap;
+    }
+
+    .footer-links a:hover {
+      color: var(--text);
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    @media (max-width: 960px) {
+      .hero-grid,
+      .tracking-grid,
+      .install-grid {
+        grid-template-columns: 1fr;
+      }
+      .metrics-strip {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+      .metric-cell:nth-child(2) {
+        border-right: none;
+      }
+      .metric-cell:nth-child(1),
+      .metric-cell:nth-child(2) {
+        border-bottom: 1px solid var(--border);
+      }
+      .bento-grid {
+        grid-template-columns: 1fr;
+      }
+      .bento-card.is-wide {
+        grid-column: span 1;
+      }
+    }
+
+    @media (max-width: 640px) {
+      .container {
+        width: calc(100% - 28px);
+      }
+      .topbar-inner {
+        gap: 16px;
+      }
+      .topnav {
+        display: none;
+      }
+      .hero {
+        padding: 36px 0 40px;
+      }
+      .hero-media {
+        min-height: 230px;
+      }
+      .metrics-strip {
+        grid-template-columns: 1fr;
+      }
+      .metric-cell {
+        border-right: none;
+        border-bottom: 1px solid var(--border);
+      }
+      .metric-cell:last-child {
+        border-bottom: none;
+      }
+      .repo-input {
+        min-width: 0;
+        width: 100%;
+      }
+      .btn {
+        min-height: 44px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="container topbar-inner">
+      <a href="#top" class="brand">Pause</a>
+      <nav class="topnav" aria-label="Primary">
+        <a href="#overview">Overview</a>
+        <a href="#tracking">Downloads</a>
+        <a href="#views-panel">Views</a>
+        <a href="#install">Install</a>
+      </nav>
+      <a href="./app.html" class="btn btn-primary">Open web app</a>
+    </div>
+  </header>
+
+  <main id="top">
+    <section class="hero" id="overview">
+      <div class="container hero-grid">
+        <div class="hero-copy">
+          <div class="logo-lockup">
+            <img src="./assets/pause-logo.png" alt="Pause water droplet and horizon eye-rest logo" width="68" height="68" referrerpolicy="no-referrer" />
+          </div>
+          <h1>Calm screen breaks and hydration without covering your work.</h1>
+          <p class="hero-lead">
+            Pause keeps a quiet 20-20-20 eye-break and water rhythm with a floating companion avatar, customizable focus presets, and a native macOS menu bar app. Everything stays local on your device.
+          </p>
+          <div class="hero-actions">
+            <a href="./app.html" class="btn btn-primary">Open web app</a>
+            <a href="#tracking" class="text-link">Downloads &amp; views</a>
+          </div>
+          <div class="meta-line">
+            <span>macOS 12 or later</span>
+            <span aria-hidden="true">&middot;</span>
+            <span>Single-file web app</span>
+            <span aria-hidden="true">&middot;</span>
+            <span>Local storage only</span>
+          </div>
+        </div>
+        <div class="hero-media">
+          <img src="./assets/pause-hero.jpg" alt="Sunlit minimalist wooden desk with laptop and clear glass of water" width="1600" height="900" referrerpolicy="no-referrer" />
+        </div>
+      </div>
+    </section>
+
+    <section class="block" id="tracking" aria-labelledby="tracking-heading">
+      <div class="container">
+        <div class="section-head">
+          <div>
+            <h2 id="tracking-heading">Downloads and views tracking</h2>
+            <p>Reads real GitHub Release asset counts and traffic views from <code>docs/data/stats.json</code> or directly from the public GitHub API for any repository.</p>
+          </div>
+          <form class="repo-bar" id="repoForm" novalidate>
+            <input
+              type="text"
+              class="repo-input"
+              id="repoInput"
+              placeholder="owner/repository"
+              aria-label="GitHub repository slug (owner/repository)"
+              autocomplete="off"
+              spellcheck="false"
+            />
+            <button type="submit" class="btn" id="loadStatsBtn">Load stats</button>
+          </form>
+        </div>
+
+        <p class="stats-source" id="statsSource" role="status" aria-live="polite">
+          Checking synced snapshot&hellip;
+        </p>
+
+        <div class="metrics-strip">
+          <div class="metric-cell">
+            <span class="metric-label">Release downloads</span>
+            <span class="metric-value" id="metricDownloads">&mdash;</span>
+            <span class="metric-note" id="metricDownloadsNote">Waiting for GitHub releases</span>
+          </div>
+          <div class="metric-cell">
+            <span class="metric-label">Views (14 days)</span>
+            <span class="metric-value" id="metricViews">&mdash;</span>
+            <span class="metric-note" id="metricViewsNote">Synced via GitHub Action</span>
+          </div>
+          <div class="metric-cell">
+            <span class="metric-label">Unique visitors</span>
+            <span class="metric-value" id="metricUniques">&mdash;</span>
+            <span class="metric-note" id="metricUniquesNote">14-day GitHub traffic window</span>
+          </div>
+          <div class="metric-cell">
+            <span class="metric-label">GitHub stars</span>
+            <span class="metric-value" id="metricStars">&mdash;</span>
+            <span class="metric-note" id="metricStarsNote">Forks &amp; watchers tracked</span>
+          </div>
+        </div>
+
+        <div class="tracking-grid">
+          <div class="panel" id="views-panel">
+            <div class="panel-head">
+              <h3>14-day repository views</h3>
+              <span id="viewsWindowLabel">No data synced yet</span>
+            </div>
+            <div class="chart-wrap" id="viewsChartWrap">
+              <div class="empty-state">
+                <strong>No view history synced yet</strong>
+                <span>GitHub requires repository authorization for traffic views. Run <code>.github/workflows/update-stats.yml</code> with a <code>STATS_GITHUB_TOKEN</code> secret to populate real daily views without exposing credentials to visitors.</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="panel">
+            <div class="panel-head">
+              <h3>Release downloads by asset</h3>
+              <span id="latestReleaseLabel">No releases loaded</span>
+            </div>
+            <div id="assetsTableWrap">
+              <div class="empty-state">
+                <strong>Connect a GitHub repository</strong>
+                <span>Enter <code>owner/repo</code> above or publish this page on GitHub Pages to inspect live <code>.dmg</code>, <code>.pkg</code>, and <code>.app.zip</code> download counts.</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="block" id="capabilities" aria-labelledby="capabilities-heading">
+      <div class="container">
+        <div class="section-head">
+          <div>
+            <h2 id="capabilities-heading">Built to respect focus</h2>
+            <p>No dimmed screens, no telemetry beacons, and no interruptions during meetings.</p>
+          </div>
+        </div>
+        <div class="bento-grid">
+          <article class="bento-card is-wide">
+            <h3>01. Floating avatar reminders with mandatory acknowledgement</h3>
+            <p>Eye breaks and water prompts appear beside a compact companion avatar in the corner of your screen. Break timers pause until you click Done, keeping your real rest cadence honest across deep work sessions.</p>
+          </article>
+          <article class="bento-card">
+            <h3>02. Custom timer presets</h3>
+            <p>Switch between Balanced, Coding, Writing, Design, and Reading, or save up to 12 custom interval and daily-goal presets inside Settings.</p>
+          </article>
+          <article class="bento-card">
+            <h3>03. Meeting-aware snooze</h3>
+            <p>Toggle In a meeting to silently defer reminders by your configured duration without penalty to your daily streak or skip count.</p>
+          </article>
+          <article class="bento-card is-wide">
+            <h3>04. Native macOS menu bar companion</h3>
+            <p>The included Swift menu bar app (macOS 12+) packages into <code>.dmg</code>, <code>.pkg</code>, and <code>.app.zip</code> via GitHub Actions with sleep/lock auto-pause, launch-at-login toggle, and matching focus profiles.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section class="block" id="install" aria-labelledby="install-heading">
+      <div class="container">
+        <div class="section-head">
+          <div>
+            <h2 id="install-heading">Publish and install</h2>
+            <p>Host the web app and live stats on GitHub Pages, or build the macOS menu bar app locally.</p>
+          </div>
+        </div>
+        <div class="install-grid">
+          <div class="panel">
+            <div class="panel-head">
+              <h3>GitHub Pages &amp; automated tracking</h3>
+              <span>Two included workflows</span>
+            </div>
+            <ol class="steps-list">
+              <li>Enable <strong>Settings &rarr; Pages &rarr; GitHub Actions</strong> so <code>.github/workflows/pages.yml</code> publishes this landing page and <code>app.html</code>.</li>
+              <li>Run <strong>Update Repository Stats</strong> (<code>.github/workflows/update-stats.yml</code>) to commit real release download totals into <code>docs/data/stats.json</code>.</li>
+              <li>Optional: add a repository secret named <code>STATS_GITHUB_TOKEN</code> with read access to repository administration to include 14-day traffic views.</li>
+            </ol>
+          </div>
+
+          <div class="panel">
+            <div class="panel-head">
+              <h3>Build the macOS companion locally</h3>
+              <span>macOS 12+ &middot; Swift</span>
+            </div>
+            <p style="margin:0;font-size:14px;color:var(--text-muted);">
+              Compile and run the standalone menu bar companion directly from the repository root without external dependencies.
+            </p>
+            <div class="code-box">
+              <code id="buildCmd">swiftc -O macos/PauseMenuBar.swift -o PauseMenuBar -framework AppKit -framework SwiftUI</code>
+              <button type="button" class="btn" id="copyCmdBtn" style="min-height:36px;padding:0 12px;font-size:12.5px;">Copy</button>
+            </div>
+            <p style="margin:0;font-size:12.5px;color:var(--text-muted);" id="copyStatus" role="status" aria-live="polite">
+              Tag a push as <code>v1.0.0</code> to build signed-ready <code>.dmg</code>, <code>.pkg</code>, and <code>.app.zip</code> release artifacts automatically.
+            </p>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="container footer-inner">
+      <div class="footer-brand">
+        <img src="./assets/pause-logo.png" alt="Pause logo" width="28" height="28" referrerpolicy="no-referrer" />
+        <span>Pause</span>
+      </div>
+      <div class="footer-links">
+        <a href="./app.html">Open web app</a>
+        <a href="#tracking">Downloads</a>
+        <a href="#install">Install</a>
+        <a href="#" id="footerRepoLink" class="hidden" target="_blank" rel="noopener noreferrer">GitHub repository</a>
+      </div>
+      <span>Local-first timers &middot; Zero tracking cookies</span>
+    </div>
+  </footer>
+
+  <script>
+    (function () {
+      'use strict';
+
+      var repoForm = document.getElementById('repoForm');
+      var repoInput = document.getElementById('repoInput');
+      var loadStatsBtn = document.getElementById('loadStatsBtn');
+      var statsSource = document.getElementById('statsSource');
+      var metricDownloads = document.getElementById('metricDownloads');
+      var metricDownloadsNote = document.getElementById('metricDownloadsNote');
+      var metricViews = document.getElementById('metricViews');
+      var metricViewsNote = document.getElementById('metricViewsNote');
+      var metricUniques = document.getElementById('metricUniques');
+      var metricUniquesNote = document.getElementById('metricUniquesNote');
+      var metricStars = document.getElementById('metricStars');
+      var metricStarsNote = document.getElementById('metricStarsNote');
+      var viewsWindowLabel = document.getElementById('viewsWindowLabel');
+      var viewsChartWrap = document.getElementById('viewsChartWrap');
+      var latestReleaseLabel = document.getElementById('latestReleaseLabel');
+      var assetsTableWrap = document.getElementById('assetsTableWrap');
+      var footerRepoLink = document.getElementById('footerRepoLink');
+      var copyCmdBtn = document.getElementById('copyCmdBtn');
+      var buildCmd = document.getElementById('buildCmd');
+      var copyStatus = document.getElementById('copyStatus');
+
+      var nf = new Intl.NumberFormat('en-US');
+
+      function isSafeHttpsUrl(raw) {
+        if (typeof raw !== 'string' || !raw) return false;
+        try {
+          return new URL(raw).protocol === 'https:';
+        } catch (_e) {
+          return false;
+        }
+      }
+
+      function normalizeRepoSlug(raw) {
+        var cleaned = String(raw || '').trim()
+          .replace(/^https?:\/\/github\.com\//i, '')
+          .replace(/\.git$/i, '')
+          .replace(/^\/+|\/+$/g, '');
+        if (!/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(cleaned)) return null;
+        var parts = cleaned.split('/');
+        if (parts[0] === '.' || parts[0] === '..' || parts[1] === '.' || parts[1] === '..') return null;
+        return cleaned;
+      }
+
+      function detectGithubPagesRepo() {
+        var host = window.location.hostname || '';
+        if (!/\.github\.io$/i.test(host)) return null;
+        var owner = host.replace(/\.github\.io$/i, '');
+        var segments = (window.location.pathname || '').split('/').filter(Boolean);
+        var repo = segments.length > 0 ? segments[0] : owner + '.github.io';
+        return normalizeRepoSlug(owner + '/' + repo);
+      }
+
+      function formatBytes(bytes) {
+        var n = Number(bytes) || 0;
+        if (n <= 0) return '\u2014';
+        if (n < 1024) return n + ' B';
+        if (n < 1024 * 1024) return (n / 1024).toFixed(1) + ' KB';
+        return (n / (1024 * 1024)).toFixed(1) + ' MB';
+      }
+
+      function formatDate(iso) {
+        if (!iso) return '';
+        var d = new Date(iso);
+        if (Number.isNaN(d.getTime())) return '';
+        return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+      }
+
+      function setSourceStatus(text, isError) {
+        statsSource.textContent = text;
+        statsSource.classList.toggle('is-error', Boolean(isError));
+      }
+
+      function renderFooterRepo(repo) {
+        if (repo && isSafeHttpsUrl('https://github.com/' + repo)) {
+          footerRepoLink.href = 'https://github.com/' + repo;
+          footerRepoLink.classList.remove('hidden');
+        } else {
+          footerRepoLink.classList.add('hidden');
+        }
+      }
+
+      function renderViewsChart(viewsObj) {
+        viewsChartWrap.textContent = '';
+        var daily = viewsObj && Array.isArray(viewsObj.daily) ? viewsObj.daily : [];
+        if (daily.length === 0) {
+          viewsWindowLabel.textContent = 'No view history synced';
+          var empty = document.createElement('div');
+          empty.className = 'empty-state';
+          var title = document.createElement('strong');
+          title.textContent = 'No traffic views available';
+          var msg = document.createElement('span');
+          msg.textContent = (viewsObj && viewsObj.note)
+            ? viewsObj.note
+            : 'GitHub traffic views require repository push access. Enable .github/workflows/update-stats.yml with a STATS_GITHUB_TOKEN secret to publish daily view counts safely.';
+          empty.appendChild(title);
+          empty.appendChild(msg);
+          viewsChartWrap.appendChild(empty);
+          return;
+        }
+
+        var slice = daily.slice(-14);
+        var maxCount = slice.reduce(function (m, item) { return Math.max(m, Number(item.count) || 0); }, 1);
+        viewsWindowLabel.textContent = 'Peak ' + nf.format(maxCount) + ' views/day';
+
+        var barsRow = document.createElement('div');
+        barsRow.className = 'bars-row';
+        barsRow.setAttribute('role', 'img');
+        barsRow.setAttribute('aria-label', 'Daily repository views bar chart for the last ' + slice.length + ' days');
+
+        slice.forEach(function (entry) {
+          var col = document.createElement('div');
+          col.className = 'bar-col';
+          var count = Number(entry.count) || 0;
+          var uniques = Number(entry.uniques) || 0;
+          var pct = count === 0 ? 2 : Math.max(6, Math.round((count / maxCount) * 100));
+          var bar = document.createElement('div');
+          bar.className = 'bar-fill';
+          bar.style.height = pct + '%';
+          bar.title = (entry.date || 'Day') + ': ' + nf.format(count) + ' views (' + nf.format(uniques) + ' unique)';
+          col.appendChild(bar);
+          barsRow.appendChild(col);
+        });
+
+        var axis = document.createElement('div');
+        axis.className = 'chart-axis';
+        var first = document.createElement('span');
+        first.textContent = slice[0].date || '';
+        var last = document.createElement('span');
+        last.textContent = slice[slice.length - 1].date || '';
+        axis.appendChild(first);
+        axis.appendChild(last);
+
+        viewsChartWrap.appendChild(barsRow);
+        viewsChartWrap.appendChild(axis);
+      }
+
+      function renderAssetsTable(downloadsObj) {
+        assetsTableWrap.textContent = '';
+        var assets = downloadsObj && Array.isArray(downloadsObj.byAsset) ? downloadsObj.byAsset : [];
+        var latest = downloadsObj && downloadsObj.latestRelease;
+        latestReleaseLabel.textContent = latest && latest.tag
+          ? 'Latest: ' + latest.tag + (latest.publishedAt ? ' \u00b7 ' + formatDate(latest.publishedAt) : '')
+          : 'No releases published yet';
+
+        if (assets.length === 0) {
+          var empty = document.createElement('div');
+          empty.className = 'empty-state';
+          var title = document.createElement('strong');
+          title.textContent = 'No release assets found';
+          var body = document.createElement('span');
+          body.textContent = 'Push a version tag like v1.0.0 to trigger .github/workflows/build-macos.yml and publish downloadable .dmg, .pkg, and .app.zip files.';
+          empty.appendChild(title);
+          empty.appendChild(body);
+          assetsTableWrap.appendChild(empty);
+          return;
+        }
+
+        var wrap = document.createElement('div');
+        wrap.className = 'table-wrap';
+        var table = document.createElement('table');
+        var thead = document.createElement('thead');
+        var headRow = document.createElement('tr');
+        ['Asset', 'Version', 'Size', 'Downloads'].forEach(function (label, idx) {
+          var th = document.createElement('th');
+          th.textContent = label;
+          if (idx >= 2) th.className = 'num';
+          headRow.appendChild(th);
+        });
+        thead.appendChild(headRow);
+        table.appendChild(thead);
+
+        var tbody = document.createElement('tbody');
+        assets.slice(0, 10).forEach(function (asset) {
+          var tr = document.createElement('tr');
+
+          var nameTd = document.createElement('td');
+          if (isSafeHttpsUrl(asset.url)) {
+            var a = document.createElement('a');
+            a.className = 'asset-link';
+            a.href = asset.url;
+            a.target = '_blank';
+            a.rel = 'noopener noreferrer';
+            a.textContent = String(asset.name || 'asset');
+            nameTd.appendChild(a);
+          } else {
+            nameTd.textContent = String(asset.name || 'asset');
+          }
+
+          var tagTd = document.createElement('td');
+          tagTd.textContent = String(asset.releaseTag || '\u2014');
+
+          var sizeTd = document.createElement('td');
+          sizeTd.className = 'num';
+          sizeTd.textContent = formatBytes(asset.sizeBytes);
+
+          var dlTd = document.createElement('td');
+          dlTd.className = 'num';
+          dlTd.textContent = nf.format(Number(asset.downloads) || 0);
+
+          tr.appendChild(nameTd);
+          tr.appendChild(tagTd);
+          tr.appendChild(sizeTd);
+          tr.appendChild(dlTd);
+          tbody.appendChild(tr);
+        });
+
+        table.appendChild(tbody);
+        wrap.appendChild(table);
+        assetsTableWrap.appendChild(wrap);
+      }
+
+      function renderPayload(data, sourceLabel) {
+        var repo = data && typeof data.repository === 'string' ? data.repository : null;
+        renderFooterRepo(repo);
+        if (repo && !repoInput.value) repoInput.value = repo;
+
+        var totalDl = data && data.downloads && typeof data.downloads.total === 'number'
+          ? data.downloads.total
+          : null;
+        metricDownloads.textContent = totalDl !== null ? nf.format(totalDl) : '\u2014';
+        metricDownloadsNote.textContent = totalDl !== null
+          ? ((data.downloads.byAsset || []).length + ' tracked release asset' + ((data.downloads.byAsset || []).length === 1 ? '' : 's'))
+          : 'Waiting for GitHub releases';
+
+        var viewCount = data && data.views && typeof data.views.last14Days === 'number'
+          ? data.views.last14Days
+          : null;
+        metricViews.textContent = viewCount !== null ? nf.format(viewCount) : '\u2014';
+        metricViewsNote.textContent = viewCount !== null
+          ? 'Synced from GitHub traffic API'
+          : 'Requires update-stats workflow';
+
+        var uniqCount = data && data.views && typeof data.views.uniqueLast14Days === 'number'
+          ? data.views.uniqueLast14Days
+          : null;
+        metricUniques.textContent = uniqCount !== null ? nf.format(uniqCount) : '\u2014';
+        metricUniquesNote.textContent = uniqCount !== null
+          ? 'Distinct visitors (14 days)'
+          : '14-day GitHub traffic window';
+
+        var stars = data && data.github && typeof data.github.stars === 'number'
+          ? data.github.stars
+          : null;
+        var forks = data && data.github && typeof data.github.forks === 'number'
+          ? data.github.forks
+          : null;
+        metricStars.textContent = stars !== null ? nf.format(stars) : '\u2014';
+        metricStarsNote.textContent = forks !== null
+          ? (nf.format(forks) + ' fork' + (forks === 1 ? '' : 's'))
+          : 'Forks & watchers tracked';
+
+        renderViewsChart(data && data.views);
+        renderAssetsTable(data && data.downloads);
+
+        var updated = data && data.updatedAt ? formatDate(data.updatedAt) : '';
+        setSourceStatus(
+          sourceLabel + (repo ? ' \u00b7 ' + repo : '') + (updated ? ' \u00b7 Updated ' + updated : ''),
+          false
+        );
+      }
+
+      function fetchLiveGithubRepo(repoSlug) {
+        loadStatsBtn.disabled = true;
+        loadStatsBtn.textContent = 'Loading\u2026';
+        setSourceStatus('Fetching live data from GitHub for ' + repoSlug + '\u2026', false);
+
+        var headers = { 'Accept': 'application/vnd.github+json' };
+        return Promise.all([
+          fetch('https://api.github.com/repos/' + repoSlug, { headers: headers }).then(function (r) {
+            if (!r.ok) throw new Error('GitHub repo returned HTTP ' + r.status);
+            return r.json();
+          }),
+          fetch('https://api.github.com/repos/' + repoSlug + '/releases?per_page=100', { headers: headers }).then(function (r) {
+            if (!r.ok) throw new Error('GitHub releases returned HTTP ' + r.status);
+            return r.json();
+          })
+        ]).then(function (results) {
+          var repoInfo = results[0];
+          var releases = Array.isArray(results[1]) ? results[1] : [];
+          var total = 0;
+          var byAsset = [];
+          var latestRelease = null;
+
+          releases.forEach(function (rel) {
+            if (rel.draft) return;
+            if (!latestRelease) {
+              latestRelease = {
+                tag: rel.tag_name,
+                name: rel.name || rel.tag_name,
+                publishedAt: rel.published_at,
+                url: rel.html_url
+              };
+            }
+            (rel.assets || []).forEach(function (asset) {
+              var c = Number(asset.download_count) || 0;
+              total += c;
+              byAsset.push({
+                releaseTag: rel.tag_name,
+                name: asset.name,
+                downloads: c,
+                sizeBytes: Number(asset.size) || 0,
+                url: asset.browser_download_url
+              });
+            });
+          });
+
+          renderPayload({
+            repository: repoSlug,
+            updatedAt: new Date().toISOString(),
+            downloads: { total: total, byAsset: byAsset, latestRelease: latestRelease },
+            views: {
+              last14Days: null,
+              uniqueLast14Days: null,
+              daily: [],
+              note: 'Traffic views cannot be fetched anonymously from the browser. Use .github/workflows/update-stats.yml to publish them securely.'
+            },
+            github: {
+              stars: Number(repoInfo.stargazers_count) || 0,
+              forks: Number(repoInfo.forks_count) || 0,
+              watchers: Number(repoInfo.subscribers_count) || 0
+            }
+          }, 'Live GitHub API');
+        }).catch(function (err) {
+          setSourceStatus('Could not load ' + repoSlug + ': ' + err.message + '. Check the slug or retry.', true);
+        }).finally(function () {
+          loadStatsBtn.disabled = false;
+          loadStatsBtn.textContent = 'Load stats';
+        });
+      }
+
+      repoForm.addEventListener('submit', function (e) {
+        e.preventDefault();
+        var slug = normalizeRepoSlug(repoInput.value);
+        if (!slug) {
+          setSourceStatus('Enter a valid GitHub slug like owner/repository.', true);
+          repoInput.focus();
+          return;
+        }
+        repoInput.value = slug;
+        try {
+          window.localStorage.setItem('pause_landing_repo', slug);
+        } catch (_e) {}
+        fetchLiveGithubRepo(slug);
+      });
+
+      if (copyCmdBtn && buildCmd) {
+        copyCmdBtn.addEventListener('click', function () {
+          var cmd = buildCmd.textContent;
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(cmd).then(function () {
+              copyCmdBtn.textContent = 'Copied';
+              copyStatus.textContent = 'Build command copied to clipboard.';
+              setTimeout(function () { copyCmdBtn.textContent = 'Copy'; }, 1800);
+            }).catch(function () {
+              copyStatus.textContent = 'Select the command manually and press Cmd+C.';
+            });
+          } else {
+            copyStatus.textContent = 'Select the command manually and press Cmd+C.';
+          }
+        });
+      }
+
+      // Bootstrap: query param -> synced stats.json -> GitHub Pages auto-detect -> saved slug
+      var params = new URLSearchParams(window.location.search);
+      var queryRepo = normalizeRepoSlug(params.get('repo'));
+      if (queryRepo) {
+        repoInput.value = queryRepo;
+        fetchLiveGithubRepo(queryRepo);
+        return;
+      }
+
+      fetch('./data/stats.json', { cache: 'no-store' })
+        .then(function (res) {
+          if (!res.ok) throw new Error('No snapshot');
+          return res.json();
+        })
+        .then(function (data) {
+          if (data && data.repository) {
+            renderPayload(data, 'Synced snapshot');
+            return;
+          }
+          var detected = detectGithubPagesRepo();
+          var saved = null;
+          try { saved = normalizeRepoSlug(window.localStorage.getItem('pause_landing_repo')); } catch (_e) {}
+          var target = detected || saved;
+          if (target) {
+            repoInput.value = target;
+            fetchLiveGithubRepo(target);
+          } else {
+            setSourceStatus('Not connected to a GitHub repository yet. Enter owner/repository above or publish with GitHub Pages.', false);
+          }
+        })
+        .catch(function () {
+          var detected = detectGithubPagesRepo();
+          if (detected) {
+            repoInput.value = detected;
+            fetchLiveGithubRepo(detected);
+          } else {
+            setSourceStatus('No synced stats.json found. Enter owner/repository above to query live GitHub release downloads.', false);
+          }
+        });
+    })();
+  </script>
+</body>
+</html>

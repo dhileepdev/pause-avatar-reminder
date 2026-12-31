@@ -1,0 +1,150 @@
+name: Update Repository Stats
+
+on:
+  schedule:
+    - cron: "0 */6 * * *"
+  workflow_dispatch:
+  release:
+    types: [published]
+
+permissions:
+  contents: write
+
+jobs:
+  update-stats:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Fetch GitHub releases, repo metrics, and traffic views
+        env:
+          REPO: ${{ github.repository }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          STATS_TOKEN: ${{ secrets.STATS_GITHUB_TOKEN }}
+        run: |
+          node - <<'EOF'
+          const fs = require("fs");
+          const path = require("path");
+
+          const repo = process.env.REPO;
+          if (!repo || !/^[^/]+\/[^/]+$/.test(repo)) {
+            throw new Error("Invalid github.repository value: " + repo);
+          }
+          const ghToken = process.env.GITHUB_TOKEN || "";
+          const trafficToken = process.env.STATS_TOKEN || ghToken;
+
+          async function fetchJson(url, token) {
+            const headers = {
+              "Accept": "application/vnd.github+json",
+              "User-Agent": "pause-stats-updater",
+              "X-GitHub-Api-Version": "2022-11-28"
+            };
+            if (token) headers["Authorization"] = `Bearer ${token}`;
+            const res = await fetch(url, { headers });
+            if (!res.ok) {
+              const err = new Error(`HTTP ${res.status} for ${url}`);
+              err.status = res.status;
+              throw err;
+            }
+            return res.json();
+          }
+
+          (async () => {
+            const repoInfo = await fetchJson(`https://api.github.com/repos/${repo}`, ghToken);
+            const releases = await fetchJson(`https://api.github.com/repos/${repo}/releases?per_page=100`, ghToken);
+
+            let totalDownloads = 0;
+            const byAsset = [];
+            let latestRelease = null;
+
+            for (const rel of releases) {
+              if (rel.draft) continue;
+              if (!latestRelease) {
+                latestRelease = {
+                  tag: rel.tag_name,
+                  name: rel.name || rel.tag_name,
+                  publishedAt: rel.published_at,
+                  url: rel.html_url
+                };
+              }
+              for (const asset of rel.assets || []) {
+                const count = Number(asset.download_count) || 0;
+                totalDownloads += count;
+                if (byAsset.length < 24) {
+                  byAsset.push({
+                    releaseTag: rel.tag_name,
+                    name: asset.name,
+                    downloads: count,
+                    sizeBytes: Number(asset.size) || 0,
+                    url: asset.browser_download_url
+                  });
+                }
+              }
+            }
+
+            let views = {
+              last14Days: null,
+              uniqueLast14Days: null,
+              daily: [],
+              note: "Add repository secret STATS_GITHUB_TOKEN (Administration: Read) to track GitHub traffic views."
+            };
+            try {
+              const traffic = await fetchJson(`https://api.github.com/repos/${repo}/traffic/views`, trafficToken);
+              views = {
+                last14Days: Number(traffic.count) || 0,
+                uniqueLast14Days: Number(traffic.uniques) || 0,
+                daily: Array.isArray(traffic.views)
+                  ? traffic.views.map((v) => ({
+                      date: String(v.timestamp || "").slice(0, 10),
+                      count: Number(v.count) || 0,
+                      uniques: Number(v.uniques) || 0
+                    }))
+                  : []
+              };
+            } catch (err) {
+              console.log("Traffic views skipped:", err.message);
+            }
+
+            const payload = {
+              repository: repo,
+              updatedAt: new Date().toISOString(),
+              downloads: {
+                total: totalDownloads,
+                byAsset,
+                latestRelease
+              },
+              views,
+              github: {
+                stars: Number(repoInfo.stargazers_count) || 0,
+                forks: Number(repoInfo.forks_count) || 0,
+                watchers: Number(repoInfo.subscribers_count) || 0
+              }
+            };
+
+            const outPath = path.join("docs", "data", "stats.json");
+            fs.mkdirSync(path.dirname(outPath), { recursive: true });
+            fs.writeFileSync(outPath, JSON.stringify(payload, null, 2) + "\n", "utf8");
+            console.log("Updated", outPath, "totalDownloads:", totalDownloads, "stars:", payload.github.stars);
+          })().catch((err) => {
+            console.error(err);
+            process.exit(1);
+          });
+          EOF
+
+      - name: Commit updated stats.json if changed
+        run: |
+          if git diff --quiet docs/data/stats.json; then
+            echo "No stats change."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add docs/data/stats.json
+          git commit -m "Update repository downloads and views stats [skip ci]"
+          git push

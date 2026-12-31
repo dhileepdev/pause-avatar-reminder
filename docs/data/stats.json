@@ -1,0 +1,20 @@
+{
+  "repository": null,
+  "updatedAt": null,
+  "downloads": {
+    "total": null,
+    "byAsset": [],
+    "latestRelease": null
+  },
+  "views": {
+    "last14Days": null,
+    "uniqueLast14Days": null,
+    "daily": []
+  },
+  "github": {
+    "stars": null,
+    "forks": null,
+    "watchers": null
+  },
+  "note": "Populated automatically by .github/workflows/update-stats.yml once pushed to GitHub."
+}

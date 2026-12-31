@@ -1,4 +1,5 @@
 import AppKit
+import ServiceManagement
 import SwiftUI
 
 // MARK: - Settings & Persistence
@@ -21,10 +22,18 @@ final class PauseStore: ObservableObject {
     }
     @Published var breakDeadline: Date
     @Published var waterDeadline: Date
+    @Published var pausedUntil: Date?
+    @Published var pauseRemainingBreakSec: TimeInterval
+    @Published var pauseRemainingWaterSec: TimeInterval
+    @Published var systemSleeping: Bool = false
     @Published var breaksToday: Int
     @Published var waterToday: Int
+    @Published var skipsToday: Int
     @Published var waterLog: [Double]
     @Published var completedDays: [String]
+    @Published var dailyHistory: [String: [String: Int]]
+    @Published var lastBreakPromptIdx: Int
+    @Published var focusSessionStart: Date
     @Published var waterCupLevel: Double = 1.0
     @Published var waterDraining: Bool = false
     @Published var activeMode: ReminderMode? = nil
@@ -33,11 +42,95 @@ final class PauseStore: ObservableObject {
     @Published var pinUntilDone: Bool {
         didSet { UserDefaults.standard.set(pinUntilDone, forKey: "pinUntilDone") }
     }
+    @Published var celebrating: Bool = false
+    @Published var colorTheme: String {
+        didSet { UserDefaults.standard.set(colorTheme, forKey: "colorTheme") }
+    }
+    @Published var statusCostume: String {
+        didSet { UserDefaults.standard.set(statusCostume, forKey: "statusCostume") }
+    }
+    @Published var focusProfile: String {
+        didSet { UserDefaults.standard.set(focusProfile, forKey: "focusProfile") }
+    }
+    @Published var meetingMode: Bool {
+        didSet { UserDefaults.standard.set(meetingMode, forKey: "meetingMode") }
+    }
+    @Published var autoSnoozeInMeeting: Bool {
+        didSet { UserDefaults.standard.set(autoSnoozeInMeeting, forKey: "autoSnoozeInMeeting") }
+    }
+    @Published var meetingSnoozeMin: Int {
+        didSet { UserDefaults.standard.set(meetingSnoozeMin, forKey: "meetingSnoozeMin") }
+    }
+    @Published var profileOverrides: [String: [String: Int]] = [:]
+
+    struct FocusProfilePreset {
+        let id: String
+        let title: String
+        let breakIntervalMin: Int
+        let breakDurationSec: Int
+        let waterIntervalMin: Int
+        let meetingSnoozeMin: Int
+        let autoSnoozeInMeeting: Bool
+    }
+
+    static let focusProfiles: [FocusProfilePreset] = [
+        FocusProfilePreset(id: "balanced", title: "Balanced", breakIntervalMin: 20, breakDurationSec: 20, waterIntervalMin: 60, meetingSnoozeMin: 10, autoSnoozeInMeeting: false),
+        FocusProfilePreset(id: "coding", title: "Coding", breakIntervalMin: 25, breakDurationSec: 25, waterIntervalMin: 50, meetingSnoozeMin: 15, autoSnoozeInMeeting: true),
+        FocusProfilePreset(id: "writing", title: "Writing", breakIntervalMin: 30, breakDurationSec: 30, waterIntervalMin: 60, meetingSnoozeMin: 15, autoSnoozeInMeeting: true),
+        FocusProfilePreset(id: "design", title: "Design", breakIntervalMin: 20, breakDurationSec: 25, waterIntervalMin: 55, meetingSnoozeMin: 10, autoSnoozeInMeeting: true),
+        FocusProfilePreset(id: "reading", title: "Reading", breakIntervalMin: 35, breakDurationSec: 30, waterIntervalMin: 65, meetingSnoozeMin: 20, autoSnoozeInMeeting: false)
+    ]
+
+    static let meetingSnoozeChoices: [Int] = [5, 10, 15, 20, 30]
+
+    static let themeOptions: [(id: String, title: String)] = [
+        ("ocean", "Default Blue"),
+        ("forest", "Forest Sage"),
+        ("sunset", "Sunset Amber"),
+        ("indigo", "Midnight Indigo")
+    ]
+
+    static let costumeOptions: [(id: String, title: String)] = [
+        ("auto", "Auto (by status)"),
+        ("none", "Classic"),
+        ("vacation", "Vacation"),
+        ("deep-focus", "Deep Focus"),
+        ("stretching", "Stretching"),
+        ("binging", "Binging"),
+        ("meeting", "In a Call"),
+        ("hydrated", "Hydrated"),
+        ("night-owl", "Night Owl"),
+        ("coffee", "Coffee Break")
+    ]
+
+    var themeAccent: Color {
+        switch colorTheme {
+        case "forest":
+            return Color(red: 0.27, green: 0.56, blue: 0.43)
+        case "sunset":
+            return Color(red: 0.85, green: 0.47, blue: 0.08)
+        case "indigo":
+            return Color(red: 0.37, green: 0.38, blue: 0.85)
+        default:
+            return Color.accentColor
+        }
+    }
 
     enum ReminderMode {
         case eyeBreak
         case water
     }
+
+    static let breakPrompts: [String] = [
+        "Look 20 ft away",
+        "Blink slowly 5 times",
+        "Trace a slow figure-8",
+        "Focus on the far corner",
+        "Relax jaw & shoulders",
+        "Look toward natural light",
+        "Rest eyes & breathe slow",
+        "Shift gaze left to right"
+    ]
 
     private var dayKey: String
 
@@ -63,31 +156,242 @@ final class PauseStore: ObservableObject {
         self.dailyBreakGoal = bgVal
         self.dailyWaterGoal = wgVal
         self.pinUntilDone = ud.bool(forKey: "pinUntilDone")
+        let savedTheme = ud.string(forKey: "colorTheme") ?? "ocean"
+        self.colorTheme = Self.themeOptions.contains(where: { $0.id == savedTheme }) ? savedTheme : "ocean"
+        let savedCostume = ud.string(forKey: "statusCostume") ?? "auto"
+        self.statusCostume = Self.costumeOptions.contains(where: { $0.id == savedCostume }) ? savedCostume : "auto"
+        let savedProfile = ud.string(forKey: "focusProfile") ?? "balanced"
+        let validProfile = Self.focusProfiles.contains(where: { $0.id == savedProfile }) || savedProfile == "custom"
+        self.focusProfile = validProfile ? savedProfile : "balanced"
+        self.meetingMode = ud.bool(forKey: "meetingMode")
+        self.autoSnoozeInMeeting = ud.object(forKey: "autoSnoozeInMeeting") != nil ? ud.bool(forKey: "autoSnoozeInMeeting") : true
+        let ms = ud.integer(forKey: "meetingSnoozeMin")
+        self.meetingSnoozeMin = (5...60).contains(ms) ? ms : 10
+        if let rawOverrides = ud.dictionary(forKey: "profileOverrides") as? [String: [String: Int]] {
+            self.profileOverrides = rawOverrides
+        }
         self.dayKey = today
-        self.breaksToday = sameDay ? ud.integer(forKey: "breaksToday") : 0
+        let bToday = sameDay ? ud.integer(forKey: "breaksToday") : 0
+        self.breaksToday = bToday
+        self.skipsToday = sameDay ? ud.integer(forKey: "skipsToday") : 0
         let savedLog = sameDay ? ((ud.array(forKey: "waterLog") as? [Double]) ?? []) : []
         let filteredLog = Array(savedLog.filter { $0.isFinite && $0 > 0 }.suffix(200))
         self.waterLog = filteredLog
         let legacyWater = sameDay ? ud.integer(forKey: "waterToday") : 0
-        self.waterToday = sameDay ? max(filteredLog.count, legacyWater) : 0
+        let wToday = sameDay ? max(filteredLog.count, legacyWater) : 0
+        self.waterToday = wToday
         let savedDays = (ud.array(forKey: "completedDays") as? [String]) ?? []
         self.completedDays = Array(Set(savedDays).sorted().suffix(400))
 
+        var history = (ud.dictionary(forKey: "dailyHistory") as? [String: [String: Int]]) ?? [:]
+        history[today] = ["b": bToday, "w": wToday]
+        self.dailyHistory = Self.pruneHistory(history)
+        self.lastBreakPromptIdx = ud.object(forKey: "lastBreakPromptIdx") != nil
+            ? ud.integer(forKey: "lastBreakPromptIdx")
+            : -1
+
         let now = Date()
-        self.breakDeadline = now.addingTimeInterval(Double(bVal * 60))
-        self.waterDeadline = now.addingTimeInterval(Double(wVal * 60))
+        let savedFocusTs = ud.double(forKey: "focusSessionStart")
+        self.focusSessionStart = (savedFocusTs > 0 && savedFocusTs <= now.timeIntervalSince1970)
+            ? Date(timeIntervalSince1970: savedFocusTs)
+            : now
+        let savedPausedTs = ud.double(forKey: "pausedUntil")
+        let savedPauseBreak = max(0, ud.double(forKey: "pauseRemainingBreakSec"))
+        let savedPauseWater = max(0, ud.double(forKey: "pauseRemainingWaterSec"))
+        if savedPausedTs > now.timeIntervalSince1970 {
+            self.pausedUntil = Date(timeIntervalSince1970: savedPausedTs)
+            self.pauseRemainingBreakSec = savedPauseBreak > 0 ? savedPauseBreak : Double(bVal * 60)
+            self.pauseRemainingWaterSec = savedPauseWater > 0 ? savedPauseWater : Double(wVal * 60)
+            self.breakDeadline = now.addingTimeInterval(self.pauseRemainingBreakSec)
+            self.waterDeadline = now.addingTimeInterval(self.pauseRemainingWaterSec)
+        } else {
+            self.pausedUntil = nil
+            self.pauseRemainingBreakSec = 0
+            self.pauseRemainingWaterSec = 0
+            self.breakDeadline = now.addingTimeInterval(savedPauseBreak > 0 ? savedPauseBreak : Double(bVal * 60))
+            self.waterDeadline = now.addingTimeInterval(savedPauseWater > 0 ? savedPauseWater : Double(wVal * 60))
+        }
+    }
+
+    var isPaused: Bool {
+        if systemSleeping { return true }
+        if let until = pausedUntil { return Date() < until }
+        return false
+    }
+
+    func nextBreakPrompt() -> String {
+        let next = (lastBreakPromptIdx + 1) % Self.breakPrompts.count
+        lastBreakPromptIdx = max(0, next)
+        UserDefaults.standard.set(lastBreakPromptIdx, forKey: "lastBreakPromptIdx")
+        return Self.breakPrompts[lastBreakPromptIdx]
+    }
+
+    func savePauseState() {
+        let ud = UserDefaults.standard
+        if let until = pausedUntil {
+            ud.set(until.timeIntervalSince1970, forKey: "pausedUntil")
+            ud.set(pauseRemainingBreakSec, forKey: "pauseRemainingBreakSec")
+            ud.set(pauseRemainingWaterSec, forKey: "pauseRemainingWaterSec")
+        } else {
+            ud.removeObject(forKey: "pausedUntil")
+            ud.removeObject(forKey: "pauseRemainingBreakSec")
+            ud.removeObject(forKey: "pauseRemainingWaterSec")
+        }
+    }
+
+    func pauseForMinutes(_ minutes: Int) {
+        let now = Date()
+        let bRem = (pausedUntil != nil) ? pauseRemainingBreakSec : max(0, breakDeadline.timeIntervalSince(now))
+        let wRem = (pausedUntil != nil) ? pauseRemainingWaterSec : max(0, waterDeadline.timeIntervalSince(now))
+        pauseRemainingBreakSec = bRem
+        pauseRemainingWaterSec = wRem
+        pausedUntil = now.addingTimeInterval(Double(minutes * 60))
+        savePauseState()
+    }
+
+    func resumeFromPause() {
+        guard pausedUntil != nil else { return }
+        let now = Date()
+        let bRem = pauseRemainingBreakSec > 0 ? pauseRemainingBreakSec : Double(breakIntervalMin * 60)
+        let wRem = pauseRemainingWaterSec > 0 ? pauseRemainingWaterSec : Double(waterIntervalMin * 60)
+        breakDeadline = now.addingTimeInterval(bRem)
+        waterDeadline = now.addingTimeInterval(wRem)
+        pausedUntil = nil
+        pauseRemainingBreakSec = 0
+        pauseRemainingWaterSec = 0
+        savePauseState()
     }
 
     func saveCounts() {
+        recordTodayHistory()
         let ud = UserDefaults.standard
         ud.set(dayKey, forKey: "dayKey")
         ud.set(breaksToday, forKey: "breaksToday")
         ud.set(waterToday, forKey: "waterToday")
+        ud.set(skipsToday, forKey: "skipsToday")
         ud.set(Array(waterLog.suffix(200)), forKey: "waterLog")
         ud.set(Array(completedDays.suffix(400)), forKey: "completedDays")
+        ud.set(dailyHistory, forKey: "dailyHistory")
+        ud.set(focusSessionStart.timeIntervalSince1970, forKey: "focusSessionStart")
     }
 
-    func syncTodayGoalCompletion() {
+    func resetFocusSession() {
+        focusSessionStart = Date()
+        UserDefaults.standard.set(focusSessionStart.timeIntervalSince1970, forKey: "focusSessionStart")
+    }
+
+    func streakMood(now: Date = Date()) -> String {
+        let today = Self.makeDayKey(for: now)
+        let doneToday = completedDays.contains(today)
+        let streak = currentStreak()
+        let hour = Calendar.current.component(.hour, from: now)
+        if doneToday || streak >= 3 { return "thriving" }
+        if streak > 0 && !doneToday && hour >= 17 { return "at-risk" }
+        return "steady"
+    }
+
+    func focusMood(now: Date = Date()) -> String {
+        let mins = max(0, now.timeIntervalSince(focusSessionStart) / 60.0)
+        if mins >= 60 { return "deep" }
+        if mins >= 25 { return "focused" }
+        return "fresh"
+    }
+
+    func avatarMood(now: Date = Date()) -> String {
+        let today = Self.makeDayKey(for: now)
+        let doneToday = completedDays.contains(today)
+        let hour = Calendar.current.component(.hour, from: now)
+        let unmetLate = !doneToday && hour >= 20 && (breaksToday == 0 || waterToday == 0)
+        if skipsToday >= 4 || unmetLate { return "unhappy" }
+        if skipsToday >= 2 || focusMood(now: now) == "deep" || streakMood(now: now) == "at-risk" {
+            return "tired"
+        }
+        if streakMood(now: now) == "thriving" { return "thriving" }
+        return "steady"
+    }
+
+    func activeBreakSnoozeMin() -> Int {
+        return meetingMode ? meetingSnoozeMin : 5
+    }
+
+    func activeWaterSnoozeMin() -> Int {
+        return meetingMode ? meetingSnoozeMin : 10
+    }
+
+    func effectiveConfig(for profileId: String) -> FocusProfilePreset? {
+        guard let base = Self.focusProfiles.first(where: { $0.id == profileId }) else { return nil }
+        let ov = profileOverrides[profileId] ?? [:]
+        return FocusProfilePreset(
+            id: base.id,
+            title: base.title,
+            breakIntervalMin: (1...60).contains(ov["breakIntervalMin"] ?? 0) ? ov["breakIntervalMin"]! : base.breakIntervalMin,
+            breakDurationSec: (5...60).contains(ov["breakDurationSec"] ?? 0) ? ov["breakDurationSec"]! : base.breakDurationSec,
+            waterIntervalMin: (5...240).contains(ov["waterIntervalMin"] ?? 0) ? ov["waterIntervalMin"]! : base.waterIntervalMin,
+            meetingSnoozeMin: (5...60).contains(ov["meetingSnoozeMin"] ?? 0) ? ov["meetingSnoozeMin"]! : base.meetingSnoozeMin,
+            autoSnoozeInMeeting: base.autoSnoozeInMeeting
+        )
+    }
+
+    func applyFocusProfile(_ profileId: String, now: Date = Date()) {
+        guard let cfg = effectiveConfig(for: profileId) else { return }
+        focusProfile = cfg.id
+        breakIntervalMin = cfg.breakIntervalMin
+        breakDurationSec = cfg.breakDurationSec
+        waterIntervalMin = cfg.waterIntervalMin
+        meetingSnoozeMin = cfg.meetingSnoozeMin
+        autoSnoozeInMeeting = cfg.autoSnoozeInMeeting
+        if pausedUntil != nil {
+            pauseRemainingBreakSec = Double(cfg.breakIntervalMin * 60)
+            pauseRemainingWaterSec = Double(cfg.waterIntervalMin * 60)
+        } else {
+            breakDeadline = now.addingTimeInterval(Double(cfg.breakIntervalMin * 60))
+            waterDeadline = now.addingTimeInterval(Double(cfg.waterIntervalMin * 60))
+        }
+    }
+
+    func saveMeetingSnoozeOverride(_ mins: Int) {
+        let clamped = min(60, max(5, mins))
+        meetingSnoozeMin = clamped
+        if focusProfile != "custom" {
+            var ov = profileOverrides[focusProfile] ?? [:]
+            ov["meetingSnoozeMin"] = clamped
+            profileOverrides[focusProfile] = ov
+            UserDefaults.standard.set(profileOverrides, forKey: "profileOverrides")
+        }
+    }
+
+    func resolvedCostume(now: Date = Date()) -> String {
+        if statusCostume != "auto" { return statusCostume }
+        if activeMode == .eyeBreak { return "stretching" }
+        if meetingMode { return "meeting" }
+        let mins = max(0, now.timeIntervalSince(focusSessionStart) / 60.0)
+        if isPaused || mins >= 25 { return "deep-focus" }
+        let today = Self.makeDayKey(for: now)
+        if completedDays.contains(today) { return "hydrated" }
+        let hour = Calendar.current.component(.hour, from: now)
+        if hour >= 21 || hour < 5 { return "night-owl" }
+        if skipsToday >= 2 { return "coffee" }
+        return "none"
+    }
+
+    func recordTodayHistory() {
+        let today = Self.makeDayKey()
+        dailyHistory[today] = ["b": breaksToday, "w": waterToday]
+        dailyHistory = Self.pruneHistory(dailyHistory)
+    }
+
+    private static func pruneHistory(_ map: [String: [String: Int]]) -> [String: [String: Int]] {
+        let keys = map.keys.sorted()
+        guard keys.count > 30 else { return map }
+        var out: [String: [String: Int]] = [:]
+        for k in keys.suffix(30) {
+            if let v = map[k] { out[k] = v }
+        }
+        return out
+    }
+
+    @discardableResult
+    func syncTodayGoalCompletion() -> Bool {
         let today = Self.makeDayKey()
         let met = breaksToday >= dailyBreakGoal && waterToday >= dailyWaterGoal
         if met {
@@ -97,10 +401,12 @@ final class PauseStore: ObservableObject {
                 if completedDays.count > 400 {
                     completedDays = Array(completedDays.suffix(400))
                 }
+                return true
             }
         } else {
             completedDays.removeAll { $0 == today }
         }
+        return false
     }
 
     func currentStreak() -> Int {
@@ -118,15 +424,17 @@ final class PauseStore: ObservableObject {
         return count
     }
 
-    func logWaterDrink(at date: Date = Date()) {
+    @discardableResult
+    func logWaterDrink(at date: Date = Date()) -> Bool {
         waterLog.append(date.timeIntervalSince1970)
         if waterLog.count > 200 {
             waterLog = Array(waterLog.suffix(200))
         }
         waterToday = max(waterToday + 1, waterLog.count)
         waterDeadline = date.addingTimeInterval(Double(waterIntervalMin * 60))
-        syncTodayGoalCompletion()
+        let newlyHit = syncTodayGoalCompletion()
         saveCounts()
+        return newlyHit
     }
 
     func undoLastWater() {
@@ -140,9 +448,11 @@ final class PauseStore: ObservableObject {
     func checkDayRollover() {
         let today = Self.makeDayKey()
         if dayKey != today {
+            dailyHistory[dayKey] = ["b": breaksToday, "w": waterToday]
             dayKey = today
             breaksToday = 0
             waterToday = 0
+            skipsToday = 0
             waterLog = []
             saveCounts()
         }
@@ -198,6 +508,7 @@ struct WaterCupShape: Shape {
 struct WaterCupView: View {
     let level: Double
     let isDraining: Bool
+    var tint: Color = Color.accentColor
 
     var body: some View {
         let clamped = max(0, min(1, level))
@@ -209,7 +520,7 @@ struct WaterCupView: View {
                 .fill(Color.clear)
                 .overlay(alignment: .bottom) {
                     Rectangle()
-                        .fill(Color.accentColor)
+                        .fill(tint)
                         .frame(height: 24 * clamped)
                         .overlay(alignment: .top) {
                             Rectangle()
@@ -236,14 +547,289 @@ struct WaterCupView: View {
 
 // MARK: - Avatar-only SwiftUI View (no background screen or overlay)
 
+struct CelebrationBurstView: View {
+    let tint: Color
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var expanded = false
+    @State private var fallen = false
+
+    private var confettiPalette: [Color] {
+        [
+            tint,
+            Color(red: 0.96, green: 0.62, blue: 0.04),
+            Color(red: 0.13, green: 0.77, blue: 0.37),
+            Color(red: 0.93, green: 0.28, blue: 0.60),
+            Color(red: 0.22, green: 0.74, blue: 0.97),
+            Color(red: 0.66, green: 0.33, blue: 0.97),
+            Color(red: 0.99, green: 0.88, blue: 0.28)
+        ]
+    }
+
+    var body: some View {
+        if !reduceMotion {
+            ZStack {
+                Circle()
+                    .stroke(tint.opacity(expanded ? 0 : 0.5), lineWidth: 2)
+                    .frame(width: 82, height: 82)
+                    .scaleEffect(expanded ? 1.7 : 0.55)
+
+                ForEach(0..<12, id: \.self) { idx in
+                    let angle = (Double(idx) / 12.0) * .pi * 2.0 - .pi / 2.0
+                    let dist: CGFloat = idx % 2 == 0 ? 74 : 58
+                    let dx = cos(angle) * dist
+                    let dy = sin(angle) * dist - 6
+                    RoundedRectangle(cornerRadius: idx % 3 == 2 ? 2 : 4, style: .continuous)
+                        .fill(idx % 3 == 2 ? tint.opacity(0.65) : tint)
+                        .frame(width: idx % 3 == 0 ? 8 : 6, height: idx % 3 == 0 ? 8 : 6)
+                        .rotationEffect(.degrees(expanded ? (idx % 2 == 0 ? 110 : -110) : 0))
+                        .offset(x: expanded ? dx : 0, y: expanded ? dy : 0)
+                        .opacity(expanded ? 0 : 0.92)
+                        .scaleEffect(expanded ? 0.2 : 0.4)
+                }
+
+                ForEach(0..<20, id: \.self) { j in
+                    let spread = (Double(j) / 19.0) * 2.0 - 1.0
+                    let peakX = CGFloat(spread * 90.0 + Double(((j * 37) % 11) - 5) * 2.0)
+                    let peakY = -CGFloat(68 + ((j * 29) % 48))
+                    let endX = peakX + CGFloat(spread * 28.0)
+                    let endY = CGFloat(26 + ((j * 23) % 36))
+                    let spin = j % 2 == 0 ? 1.0 : -1.0
+                    let isDot = j % 5 == 0
+                    let isRibbon = !isDot && j % 2 == 0
+                    RoundedRectangle(cornerRadius: isDot ? 3 : 1.5, style: .continuous)
+                        .fill(confettiPalette[j % confettiPalette.count])
+                        .frame(width: isDot ? 6 : (isRibbon ? 5 : 7), height: isDot ? 6 : (isRibbon ? 11 : 7))
+                        .rotationEffect(.degrees(fallen ? spin * 380.0 : (expanded ? spin * 150.0 : 0)))
+                        .rotation3DEffect(.degrees(fallen ? 540.0 : (expanded ? 180.0 : 0)), axis: (x: 1, y: 0.3, z: 0))
+                        .offset(x: fallen ? endX : (expanded ? peakX : 0), y: fallen ? endY : (expanded ? peakY : 0))
+                        .opacity(fallen ? 0 : (expanded ? 1 : 0))
+                        .scaleEffect(fallen ? 0.72 : (expanded ? 1.0 : 0.45))
+                }
+            }
+            .allowsHitTesting(false)
+            .onAppear {
+                withAnimation(.easeOut(duration: 0.62)) {
+                    expanded = true
+                }
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.42) {
+                    withAnimation(.easeIn(duration: 1.05)) {
+                        fallen = true
+                    }
+                }
+            }
+        }
+    }
+}
+
+struct CostumeOverlayView: View {
+    let costume: String
+    let tint: Color
+
+    @ViewBuilder
+    private var badgeIcon: some View {
+        switch costume {
+        case "vacation":
+            Image(systemName: "sun.max.fill")
+                .font(.system(size: 16, weight: .semibold))
+                .foregroundColor(Color(red: 0.92, green: 0.56, blue: 0.08))
+        case "deep-focus":
+            Image(systemName: "headphones")
+                .font(.system(size: 16, weight: .semibold))
+                .foregroundColor(tint)
+        case "stretching":
+            if #available(macOS 13.0, *) {
+                Image(systemName: "figure.flexibility")
+                    .font(.system(size: 16, weight: .semibold))
+                    .foregroundColor(tint)
+            } else {
+                Image(systemName: "sparkles")
+                    .font(.system(size: 15, weight: .semibold))
+                    .foregroundColor(tint)
+            }
+        case "binging":
+            if #available(macOS 13.0, *) {
+                Image(systemName: "popcorn.fill")
+                    .font(.system(size: 16, weight: .semibold))
+                    .foregroundColor(Color(red: 0.86, green: 0.22, blue: 0.22))
+            } else {
+                Image(systemName: "film.fill")
+                    .font(.system(size: 15, weight: .semibold))
+                    .foregroundColor(Color(red: 0.86, green: 0.22, blue: 0.22))
+            }
+        case "meeting":
+            Image(systemName: "mic.fill")
+                .font(.system(size: 15, weight: .semibold))
+                .foregroundColor(Color(red: 0.13, green: 0.68, blue: 0.36))
+        case "hydrated":
+            Image(systemName: "drop.fill")
+                .font(.system(size: 16, weight: .semibold))
+                .foregroundColor(tint)
+        case "night-owl":
+            Image(systemName: "moon.stars.fill")
+                .font(.system(size: 15, weight: .semibold))
+                .foregroundColor(Color(red: 0.38, green: 0.40, blue: 0.95))
+        case "coffee":
+            Image(systemName: "cup.and.saucer.fill")
+                .font(.system(size: 15, weight: .semibold))
+                .foregroundColor(Color(red: 0.55, green: 0.37, blue: 0.20))
+        default:
+            EmptyView()
+        }
+    }
+
+    var body: some View {
+        if costume != "none" && !costume.isEmpty {
+            VStack {
+                Spacer()
+                HStack {
+                    Spacer()
+                    badgeIcon
+                        .frame(width: 30, height: 30)
+                        .background(.regularMaterial, in: Circle())
+                        .overlay(Circle().stroke(tint.opacity(0.42), lineWidth: 1.5))
+                        .shadow(color: .black.opacity(0.18), radius: 5, x: 0, y: 2)
+                        .padding(.trailing, 10)
+                        .padding(.bottom, 8)
+                }
+            }
+        }
+    }
+}
+
+struct MoodFaceBadgeView: View {
+    let mood: String
+    let tint: Color
+
+    private var strokeColor: Color {
+        switch mood {
+        case "thriving": return tint
+        case "tired": return Color(red: 0.39, green: 0.45, blue: 0.55)
+        case "unhappy": return Color(red: 0.71, green: 0.33, blue: 0.04)
+        default: return .secondary
+        }
+    }
+
+    var body: some View {
+        Canvas { ctx, size in
+            let w = size.width
+            let h = size.height
+            let s = strokeColor
+            let style = StrokeStyle(lineWidth: 2.0, lineCap: .round, lineJoin: .round)
+            switch mood {
+            case "thriving":
+                var leftEye = Path()
+                leftEye.move(to: CGPoint(x: w * 0.24, y: h * 0.42))
+                leftEye.addQuadCurve(to: CGPoint(x: w * 0.44, y: h * 0.42), control: CGPoint(x: w * 0.34, y: h * 0.28))
+                ctx.stroke(leftEye, with: .color(s), style: style)
+                var rightEye = Path()
+                rightEye.move(to: CGPoint(x: w * 0.56, y: h * 0.42))
+                rightEye.addQuadCurve(to: CGPoint(x: w * 0.76, y: h * 0.42), control: CGPoint(x: w * 0.66, y: h * 0.28))
+                ctx.stroke(rightEye, with: .color(s), style: style)
+                var mouth = Path()
+                mouth.move(to: CGPoint(x: w * 0.26, y: h * 0.60))
+                mouth.addQuadCurve(to: CGPoint(x: w * 0.74, y: h * 0.60), control: CGPoint(x: w * 0.50, y: h * 0.84))
+                ctx.stroke(mouth, with: .color(s), style: style)
+            case "tired":
+                var leftLid = Path()
+                leftLid.move(to: CGPoint(x: w * 0.24, y: h * 0.42))
+                leftLid.addLine(to: CGPoint(x: w * 0.44, y: h * 0.42))
+                ctx.stroke(leftLid, with: .color(s), style: style)
+                var rightLid = Path()
+                rightLid.move(to: CGPoint(x: w * 0.56, y: h * 0.42))
+                rightLid.addLine(to: CGPoint(x: w * 0.76, y: h * 0.42))
+                ctx.stroke(rightLid, with: .color(s), style: style)
+                let yawn = Path(ellipseIn: CGRect(x: w * 0.40, y: h * 0.58, width: w * 0.20, height: h * 0.16))
+                ctx.stroke(yawn, with: .color(s), style: style)
+            case "unhappy":
+                var browL = Path()
+                browL.move(to: CGPoint(x: w * 0.24, y: h * 0.30))
+                browL.addLine(to: CGPoint(x: w * 0.42, y: h * 0.37))
+                ctx.stroke(browL, with: .color(s), style: style)
+                var browR = Path()
+                browR.move(to: CGPoint(x: w * 0.76, y: h * 0.30))
+                browR.addLine(to: CGPoint(x: w * 0.58, y: h * 0.37))
+                ctx.stroke(browR, with: .color(s), style: style)
+                ctx.fill(Path(ellipseIn: CGRect(x: w * 0.30, y: h * 0.43, width: 2.8, height: 2.8)), with: .color(s))
+                ctx.fill(Path(ellipseIn: CGRect(x: w * 0.60, y: h * 0.43, width: 2.8, height: 2.8)), with: .color(s))
+                var frown = Path()
+                frown.move(to: CGPoint(x: w * 0.28, y: h * 0.72))
+                frown.addQuadCurve(to: CGPoint(x: w * 0.72, y: h * 0.72), control: CGPoint(x: w * 0.50, y: h * 0.54))
+                ctx.stroke(frown, with: .color(s), style: style)
+            default:
+                ctx.fill(Path(ellipseIn: CGRect(x: w * 0.30, y: h * 0.38, width: 2.8, height: 2.8)), with: .color(s))
+                ctx.fill(Path(ellipseIn: CGRect(x: w * 0.60, y: h * 0.38, width: 2.8, height: 2.8)), with: .color(s))
+                var smile = Path()
+                smile.move(to: CGPoint(x: w * 0.32, y: h * 0.60))
+                smile.addQuadCurve(to: CGPoint(x: w * 0.68, y: h * 0.60), control: CGPoint(x: w * 0.50, y: h * 0.74))
+                ctx.stroke(smile, with: .color(s), style: style)
+            }
+        }
+        .frame(width: 22, height: 22)
+        .padding(3)
+        .background(.regularMaterial, in: Circle())
+        .overlay(Circle().stroke(strokeColor.opacity(0.65), lineWidth: 1.4))
+    }
+}
+
 struct AvatarPeekView: View {
     @ObservedObject var store: PauseStore
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let avatarImage: NSImage?
+    let costumeImages: [String: NSImage]
     let onDoneBreak: () -> Void
+    let onSnoozeBreak: () -> Void
     let onDrinkWater: () -> Void
     let onSnoozeWater: () -> Void
 
     @State private var appeared = false
+
+    private var avatarSaturation: Double {
+        if store.isPaused { return 0.55 }
+        switch store.avatarMood() {
+        case "unhappy": return 0.56
+        case "tired": return 0.74
+        case "thriving": return 1.1
+        default: return 1.0
+        }
+    }
+
+    private var avatarOpacity: Double {
+        if store.isPaused { return 0.68 }
+        switch store.avatarMood() {
+        case "unhappy": return 0.78
+        case "tired": return 0.84
+        default: return store.focusMood() == "focused" ? 0.9 : 1.0
+        }
+    }
+
+    private var avatarOffsetY: CGFloat {
+        if reduceMotion { return 0 }
+        if store.isPaused { return 10 }
+        switch store.avatarMood() {
+        case "unhappy": return 11
+        case "tired": return 8
+        default: return store.focusMood() == "focused" ? 4 : 0
+        }
+    }
+
+    private var avatarScale: CGFloat {
+        if reduceMotion { return 1.0 }
+        if store.isPaused { return 0.95 }
+        switch store.avatarMood() {
+        case "unhappy": return 0.94
+        case "tired": return 0.96
+        default: return store.focusMood() == "focused" ? 0.985 : 1.0
+        }
+    }
+
+    private var avatarTiltDeg: Double {
+        if reduceMotion { return 0 }
+        switch store.avatarMood() {
+        case "unhappy": return 4.0
+        case "tired": return -3.5
+        default: return 0
+        }
+    }
 
     var body: some View {
         HStack(alignment: .bottom, spacing: 8) {
@@ -258,10 +844,10 @@ struct AvatarPeekView: View {
                             .monospacedDigit()
                             .padding(.horizontal, 7)
                             .padding(.vertical, 3)
-                            .background(Color.accentColor.opacity(0.14))
+                            .background(store.themeAccent.opacity(0.18))
                             .clipShape(Capsule())
                     } else if store.activeMode == .water {
-                        WaterCupView(level: store.waterCupLevel, isDraining: store.waterDraining)
+                        WaterCupView(level: store.waterCupLevel, isDraining: store.waterDraining, tint: store.themeAccent)
                     }
                     VStack(alignment: .leading, spacing: 2) {
                         Text(store.message)
@@ -273,6 +859,12 @@ struct AvatarPeekView: View {
                                 .font(.system(size: 11))
                                 .foregroundColor(.secondary)
                                 .monospacedDigit()
+                        } else if store.activeMode == .eyeBreak {
+                            Text(store.remainingOverlaySec == 0 && !store.pinUntilDone
+                                 ? "Click Done to start next timer"
+                                 : "Acknowledge when ready")
+                                .font(.system(size: 11))
+                                .foregroundColor(.secondary)
                         }
                     }
                 }
@@ -281,14 +873,19 @@ struct AvatarPeekView: View {
                     if store.activeMode == .eyeBreak {
                         Button("Done", action: onDoneBreak)
                             .buttonStyle(.borderedProminent)
+                            .tint(store.themeAccent)
+                            .controlSize(.small)
+                        Button("Snooze \(store.activeBreakSnoozeMin())m", action: onSnoozeBreak)
+                            .buttonStyle(.bordered)
                             .controlSize(.small)
                     } else if store.activeMode == .water {
                         Button(store.waterDraining ? "Logging..." : "Drink", action: onDrinkWater)
                             .buttonStyle(.borderedProminent)
+                            .tint(store.themeAccent)
                             .controlSize(.small)
                             .disabled(store.waterDraining)
                         if !store.waterDraining {
-                            Button("Snooze 10m", action: onSnoozeWater)
+                            Button("Snooze \(store.activeWaterSnoozeMin())m", action: onSnoozeWater)
                                 .buttonStyle(.bordered)
                                 .controlSize(.small)
                         }
@@ -308,8 +905,13 @@ struct AvatarPeekView: View {
             .offset(x: appeared ? 0 : 18)
 
             // Miniature cutout avatar peeking from the right screen edge
-            Group {
-                if let img = avatarImage {
+            ZStack {
+                let activeCostume = store.resolvedCostume()
+                let dedicatedCutout = costumeImages[activeCostume]
+                if store.celebrating {
+                    CelebrationBurstView(tint: store.themeAccent)
+                }
+                if let img = dedicatedCutout ?? avatarImage {
                     Image(nsImage: img)
                         .resizable()
                         .scaledToFit()
@@ -321,9 +923,43 @@ struct AvatarPeekView: View {
                         .frame(width: 96, height: 96)
                         .foregroundColor(.accentColor)
                 }
+                if dedicatedCutout == nil && activeCostume != "none" {
+                    CostumeOverlayView(costume: activeCostume, tint: store.themeAccent)
+                        .frame(width: 148, height: 170)
+                        .allowsHitTesting(false)
+                }
             }
-            .shadow(color: .black.opacity(0.28), radius: 14, x: 0, y: 8)
-            .offset(x: appeared ? 10 : 120)
+            .overlay(alignment: .topTrailing) {
+                let mood = store.avatarMood()
+                if mood != "steady" {
+                    MoodFaceBadgeView(mood: mood, tint: store.themeAccent)
+                        .offset(x: -10, y: 10)
+                        .transition(.scale.combined(with: .opacity))
+                }
+            }
+            .saturation(avatarSaturation)
+            .opacity(avatarOpacity)
+            .scaleEffect(avatarScale, anchor: .bottom)
+            .rotationEffect(.degrees(avatarTiltDeg), anchor: .bottom)
+            .shadow(
+                color: store.streakMood() == "thriving"
+                    ? store.themeAccent.opacity(0.32)
+                    : .black.opacity(0.28),
+                radius: 14,
+                x: 0,
+                y: 8
+            )
+            .offset(x: appeared ? 10 : 120, y: avatarOffsetY)
+            .animation(
+                reduceMotion ? .easeInOut(duration: 0.25) : (
+                    store.avatarMood() == "thriving"
+                        ? .spring(response: 0.42, dampingFraction: 0.58)
+                        : .easeInOut(duration: store.avatarMood() == "tired" ? 0.9 : 0.72)
+                ),
+                value: store.avatarMood()
+            )
+            .animation(.easeInOut(duration: 0.7), value: avatarSaturation)
+            .animation(.easeInOut(duration: 0.7), value: avatarOpacity)
         }
         .padding(.trailing, 0)
         .frame(width: 390, height: 196, alignment: .bottomTrailing)
@@ -343,14 +979,34 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var panel: PeekPanel?
     private var timer: Timer?
     private var avatarImage: NSImage?
+    private var costumeAvatarImages: [String: NSImage] = [:]
     private var queuedWater = false
+    private var sleepBreakRem: TimeInterval = 0
+    private var sleepWaterRem: TimeInterval = 0
+    private var workspaceObservers: [NSObjectProtocol] = []
+    private var distributedObservers: [NSObjectProtocol] = []
 
     private let menuBreakItem = NSMenuItem(title: "Next eye break: --:--", action: nil, keyEquivalent: "")
     private let menuWaterItem = NSMenuItem(title: "Next water: --:--", action: nil, keyEquivalent: "")
     private let menuStatsItem = NSMenuItem(title: "Today: 0 breaks · 0 water", action: nil, keyEquivalent: "")
+    private let menuHistoryItem = NSMenuItem(title: "Last 7 days", action: nil, keyEquivalent: "")
+    private let historyMenu = NSMenu()
     private let menuWaterLogItem = NSMenuItem(title: "Water log", action: nil, keyEquivalent: "")
     private let waterLogMenu = NSMenu()
-    private let menuPinItem = NSMenuItem(title: "Keep until I click Done", action: #selector(togglePin), keyEquivalent: "")
+    private let menuPauseItem = NSMenuItem(title: "Pause for focus", action: nil, keyEquivalent: "")
+    private let pauseMenu = NSMenu()
+    private let menuProfileItem = NSMenuItem(title: "Focus profile", action: nil, keyEquivalent: "")
+    private let profileMenu = NSMenu()
+    private let menuMeetingItem = NSMenuItem(title: "In a meeting", action: #selector(toggleMeetingMode), keyEquivalent: "m")
+    private let menuAutoSnoozeItem = NSMenuItem(title: "Auto-snooze in meetings", action: #selector(toggleAutoSnoozeMeeting), keyEquivalent: "")
+    private let menuMeetingSnoozeItem = NSMenuItem(title: "Meeting snooze duration", action: nil, keyEquivalent: "")
+    private let meetingSnoozeMenu = NSMenu()
+    private let menuPinItem = NSMenuItem(title: "Keep water reminder until Done", action: #selector(togglePin), keyEquivalent: "")
+    private let menuThemeItem = NSMenuItem(title: "Color theme", action: nil, keyEquivalent: "")
+    private let themeMenu = NSMenu()
+    private let menuCostumeItem = NSMenuItem(title: "Status costume", action: nil, keyEquivalent: "")
+    private let costumeMenu = NSMenu()
+    private let menuLaunchItem = NSMenuItem(title: "Launch at login", action: #selector(toggleLaunchAtLogin), keyEquivalent: "")
     private let logTimeFormatter: DateFormatter = {
         let f = DateFormatter()
         f.timeStyle = .short
@@ -361,7 +1017,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
         NSApp.setActivationPolicy(.accessory) // Menu bar only, no Dock icon
         avatarImage = loadAvatarImage()
+        costumeAvatarImages = loadCostumeAvatarImages()
         setupStatusBar()
+        setupSleepAndLockObservers()
 
         timer = Timer.scheduledTimer(withTimeInterval: 0.5, repeats: true) { [weak self] _ in
             self?.tick()
@@ -372,7 +1030,63 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         tick()
     }
 
-    private func loadAvatarImage() -> NSImage? {
+    func applicationWillTerminate(_ notification: Notification) {
+        let ws = NSWorkspace.shared.notificationCenter
+        workspaceObservers.forEach { ws.removeObserver($0) }
+        let dist = DistributedNotificationCenter.default()
+        distributedObservers.forEach { dist.removeObserver($0) }
+    }
+
+    private func setupSleepAndLockObservers() {
+        let ws = NSWorkspace.shared.notificationCenter
+        let dist = DistributedNotificationCenter.default()
+        let sleepNames: [Notification.Name] = [
+            NSWorkspace.willSleepNotification,
+            NSWorkspace.screensDidSleepNotification
+        ]
+        let wakeNames: [Notification.Name] = [
+            NSWorkspace.didWakeNotification,
+            NSWorkspace.screensDidWakeNotification
+        ]
+        for name in sleepNames {
+            workspaceObservers.append(ws.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
+                self?.handleSystemPause()
+            })
+        }
+        for name in wakeNames {
+            workspaceObservers.append(ws.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
+                self?.handleSystemResume()
+            })
+        }
+        distributedObservers.append(dist.addObserver(forName: Notification.Name("com.apple.screenIsLocked"), object: nil, queue: .main) { [weak self] _ in
+            self?.handleSystemPause()
+        })
+        distributedObservers.append(dist.addObserver(forName: Notification.Name("com.apple.screenIsUnlocked"), object: nil, queue: .main) { [weak self] _ in
+            self?.handleSystemResume()
+        })
+    }
+
+    private func handleSystemPause() {
+        guard !store.systemSleeping else { return }
+        let now = Date()
+        sleepBreakRem = (store.pausedUntil != nil) ? store.pauseRemainingBreakSec : max(0, store.breakDeadline.timeIntervalSince(now))
+        sleepWaterRem = (store.pausedUntil != nil) ? store.pauseRemainingWaterSec : max(0, store.waterDeadline.timeIntervalSince(now))
+        store.systemSleeping = true
+        tick()
+    }
+
+    private func handleSystemResume() {
+        guard store.systemSleeping else { return }
+        let now = Date()
+        store.systemSleeping = false
+        if store.pausedUntil == nil {
+            store.breakDeadline = now.addingTimeInterval(sleepBreakRem > 0 ? sleepBreakRem : Double(store.breakIntervalMin * 60))
+            store.waterDeadline = now.addingTimeInterval(sleepWaterRem > 0 ? sleepWaterRem : Double(store.waterIntervalMin * 60))
+        }
+        tick()
+    }
+
+    private func avatarSearchDirs() -> [URL] {
         let exeDir = URL(fileURLWithPath: CommandLine.arguments[0]).deletingLastPathComponent()
         let cwd = URL(fileURLWithPath: FileManager.default.currentDirectoryPath)
         var dirs: [URL] = []
@@ -381,8 +1095,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         dirs.append(exeDir)
         dirs.append(cwd)
+        return dirs
+    }
+
+    private func loadAvatarImage() -> NSImage? {
         let names = ["avatar.png", "avatar.webp"]
-        for dir in dirs {
+        for dir in avatarSearchDirs() {
             for name in names {
                 let url = dir.appendingPathComponent(name)
                 if let img = NSImage(contentsOf: url) {
@@ -391,6 +1109,25 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             }
         }
         return nil
+    }
+
+    private func loadCostumeAvatarImages() -> [String: NSImage] {
+        let costumes = ["vacation", "deep-focus", "stretching", "binging", "meeting", "hydrated", "night-owl", "coffee"]
+        let exts = ["png", "webp"]
+        let dirs = avatarSearchDirs()
+        var found: [String: NSImage] = [:]
+        for costume in costumes {
+            outer: for dir in dirs {
+                for ext in exts {
+                    let url = dir.appendingPathComponent("avatar-\(costume).\(ext)")
+                    if let img = NSImage(contentsOf: url) {
+                        found[costume] = img
+                        break outer
+                    }
+                }
+            }
+        }
+        return found
     }
 
     private func setupStatusBar() {
@@ -408,9 +1145,24 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         menu.addItem(menuBreakItem)
         menu.addItem(menuWaterItem)
         menu.addItem(menuStatsItem)
+
+        menuHistoryItem.submenu = historyMenu
+        menu.addItem(menuHistoryItem)
+
         menuWaterLogItem.submenu = waterLogMenu
         menu.addItem(menuWaterLogItem)
         menu.addItem(.separator())
+
+        menuProfileItem.submenu = profileMenu
+        menu.addItem(menuProfileItem)
+        menuMeetingItem.state = store.meetingMode ? .on : .off
+        menu.addItem(menuMeetingItem)
+        menuAutoSnoozeItem.state = store.autoSnoozeInMeeting ? .on : .off
+        menu.addItem(menuAutoSnoozeItem)
+        menuMeetingSnoozeItem.submenu = meetingSnoozeMenu
+        menu.addItem(menuMeetingSnoozeItem)
+        menuPauseItem.submenu = pauseMenu
+        menu.addItem(menuPauseItem)
 
         menu.addItem(withTitle: "Take break now", action: #selector(breakNow), keyEquivalent: "b")
         menu.addItem(withTitle: "Water now", action: #selector(waterNow), keyEquivalent: "w")
@@ -418,16 +1170,163 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         menu.addItem(withTitle: "Reset timers", action: #selector(resetTimers), keyEquivalent: "r")
         menu.addItem(.separator())
 
+        menuThemeItem.submenu = themeMenu
+        menu.addItem(menuThemeItem)
+        menuCostumeItem.submenu = costumeMenu
+        menu.addItem(menuCostumeItem)
         menuPinItem.state = store.pinUntilDone ? .on : .off
         menu.addItem(menuPinItem)
+        syncLaunchAtLoginMenuItem()
+        menu.addItem(menuLaunchItem)
         menu.addItem(.separator())
         menu.addItem(withTitle: "Quit Pause", action: #selector(quitApp), keyEquivalent: "q")
 
         for item in menu.items where item.action != nil {
             item.target = self
         }
+        rebuildProfileMenu()
+        rebuildMeetingSnoozeMenu()
+        rebuildThemeMenu()
+        rebuildCostumeMenu()
+        rebuildPauseMenu()
+        rebuildHistoryMenu()
         rebuildWaterLogMenu()
         statusItem.menu = menu
+    }
+
+    private func rebuildProfileMenu() {
+        profileMenu.removeAllItems()
+        for preset in PauseStore.focusProfiles {
+            guard let cfg = store.effectiveConfig(for: preset.id) else { continue }
+            let item = NSMenuItem(title: "\(cfg.title) (\(cfg.breakIntervalMin)m / \(cfg.waterIntervalMin)m)", action: #selector(selectProfile(_:)), keyEquivalent: "")
+            item.representedObject = cfg.id
+            item.target = self
+            item.state = store.focusProfile == cfg.id ? .on : .off
+            profileMenu.addItem(item)
+        }
+        let activeName = PauseStore.focusProfiles.first(where: { $0.id == store.focusProfile })?.title ?? "Custom"
+        menuProfileItem.title = "Focus profile: \(activeName)"
+    }
+
+    @objc private func selectProfile(_ sender: NSMenuItem) {
+        guard let profileId = sender.representedObject as? String else { return }
+        store.applyFocusProfile(profileId)
+        menuAutoSnoozeItem.state = store.autoSnoozeInMeeting ? .on : .off
+        rebuildProfileMenu()
+        rebuildMeetingSnoozeMenu()
+        tick()
+    }
+
+    private func rebuildMeetingSnoozeMenu() {
+        meetingSnoozeMenu.removeAllItems()
+        for mins in PauseStore.meetingSnoozeChoices {
+            let item = NSMenuItem(title: "\(mins) minutes", action: #selector(selectMeetingSnooze(_:)), keyEquivalent: "")
+            item.tag = mins
+            item.target = self
+            item.state = store.meetingSnoozeMin == mins ? .on : .off
+            meetingSnoozeMenu.addItem(item)
+        }
+        menuMeetingSnoozeItem.title = "Meeting snooze: \(store.meetingSnoozeMin)m"
+    }
+
+    @objc private func selectMeetingSnooze(_ sender: NSMenuItem) {
+        store.saveMeetingSnoozeOverride(sender.tag)
+        rebuildMeetingSnoozeMenu()
+    }
+
+    @objc private func toggleMeetingMode() {
+        store.meetingMode.toggle()
+        menuMeetingItem.state = store.meetingMode ? .on : .off
+        tick()
+    }
+
+    @objc private func toggleAutoSnoozeMeeting() {
+        store.autoSnoozeInMeeting.toggle()
+        menuAutoSnoozeItem.state = store.autoSnoozeInMeeting ? .on : .off
+    }
+
+    private func rebuildThemeMenu() {
+        themeMenu.removeAllItems()
+        for option in PauseStore.themeOptions {
+            let item = NSMenuItem(title: option.title, action: #selector(selectTheme(_:)), keyEquivalent: "")
+            item.representedObject = option.id
+            item.target = self
+            item.state = store.colorTheme == option.id ? .on : .off
+            themeMenu.addItem(item)
+        }
+    }
+
+    @objc private func selectTheme(_ sender: NSMenuItem) {
+        guard let themeId = sender.representedObject as? String else { return }
+        store.colorTheme = themeId
+        rebuildThemeMenu()
+    }
+
+    private func rebuildCostumeMenu() {
+        costumeMenu.removeAllItems()
+        for option in PauseStore.costumeOptions {
+            let item = NSMenuItem(title: option.title, action: #selector(selectCostume(_:)), keyEquivalent: "")
+            item.representedObject = option.id
+            item.target = self
+            item.state = store.statusCostume == option.id ? .on : .off
+            costumeMenu.addItem(item)
+        }
+    }
+
+    @objc private func selectCostume(_ sender: NSMenuItem) {
+        guard let costumeId = sender.representedObject as? String else { return }
+        store.statusCostume = costumeId
+        rebuildCostumeMenu()
+    }
+
+    private func syncLaunchAtLoginMenuItem() {
+        if #available(macOS 13.0, *) {
+            menuLaunchItem.isEnabled = true
+            menuLaunchItem.title = "Launch at login"
+            menuLaunchItem.state = SMAppService.mainApp.status == .enabled ? .on : .off
+        } else {
+            menuLaunchItem.isEnabled = false
+            menuLaunchItem.title = "Launch at login (requires macOS 13+)"
+            menuLaunchItem.state = .off
+        }
+    }
+
+    private func rebuildPauseMenu() {
+        pauseMenu.removeAllItems()
+        let p30 = NSMenuItem(title: "30 minutes", action: #selector(pause30m), keyEquivalent: "")
+        let p60 = NSMenuItem(title: "1 hour", action: #selector(pause60m), keyEquivalent: "")
+        let p120 = NSMenuItem(title: "2 hours", action: #selector(pause120m), keyEquivalent: "")
+        [p30, p60, p120].forEach {
+            $0.target = self
+            pauseMenu.addItem($0)
+        }
+        if store.pausedUntil != nil {
+            pauseMenu.addItem(.separator())
+            let resume = NSMenuItem(title: "Resume timers", action: #selector(resumeNow), keyEquivalent: "")
+            resume.target = self
+            pauseMenu.addItem(resume)
+        }
+    }
+
+    private func rebuildHistoryMenu() {
+        historyMenu.removeAllItems()
+        let cal = Calendar.current
+        let today = Date()
+        let dayFmt = DateFormatter()
+        dayFmt.dateFormat = "EEE"
+        let completed = Set(store.completedDays)
+        for offset in (-6...0).reversed() {
+            guard let date = cal.date(byAdding: .day, value: offset, to: today) else { continue }
+            let key = PauseStore.makeDayKey(for: date)
+            let entry = offset == 0 ? ["b": store.breaksToday, "w": store.waterToday] : (store.dailyHistory[key] ?? ["b": 0, "w": 0])
+            let b = entry["b"] ?? 0
+            let w = entry["w"] ?? 0
+            let label = offset == 0 ? "Today" : dayFmt.string(from: date)
+            let mark = completed.contains(key) ? " ✓" : ""
+            let row = NSMenuItem(title: "\(label): \(b)/\(store.dailyBreakGoal) breaks · \(w)/\(store.dailyWaterGoal) water\(mark)", action: nil, keyEquivalent: "")
+            row.isEnabled = false
+            historyMenu.addItem(row)
+        }
     }
 
     private func rebuildWaterLogMenu() {
@@ -472,13 +1371,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     private func tick() {
         let prevWaterCount = store.waterToday
+        let prevBreakCount = store.breaksToday
         store.checkDayRollover()
-        if store.waterToday != prevWaterCount {
+        if store.waterToday != prevWaterCount || store.breaksToday != prevBreakCount {
             rebuildWaterLogMenu()
+            rebuildHistoryMenu()
         }
         let now = Date()
 
-        // Update active reminder countdown (eye breaks always wait for Done before resuming next countdown)
+        if let until = store.pausedUntil, now >= until {
+            store.resumeFromPause()
+            rebuildPauseMenu()
+        }
+        let paused = store.isPaused
+
+        // Update active reminder countdown (eye breaks always wait for Done or Snooze 5m)
         if let mode = store.activeMode {
             if mode == .eyeBreak {
                 if !store.pinUntilDone && store.remainingOverlaySec > 0, let target = activeEndTime {
@@ -486,7 +1393,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                     let left = max(0, Int(ceil(remSec)))
                     store.remainingOverlaySec = left
                     if left == 0 {
-                        store.message = "Click Done to continue"
+                        store.message = "Break complete"
                         activeEndTime = nil
                     }
                 }
@@ -501,25 +1408,56 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                     }
                 }
             }
-        } else {
+        } else if !paused {
             if now >= store.breakDeadline {
-                showBreakPeek()
+                if store.meetingMode && store.autoSnoozeInMeeting {
+                    store.breakDeadline = now.addingTimeInterval(Double(store.meetingSnoozeMin * 60))
+                } else {
+                    showBreakPeek()
+                }
             } else if now >= store.waterDeadline {
-                showWaterPeek()
+                if store.meetingMode && store.autoSnoozeInMeeting {
+                    store.waterDeadline = now.addingTimeInterval(Double(store.meetingSnoozeMin * 60))
+                } else {
+                    showWaterPeek()
+                }
             }
         }
 
-        let bRem = max(0, store.breakDeadline.timeIntervalSince(now))
-        let wRem = max(0, store.waterDeadline.timeIntervalSince(now))
-        menuBreakItem.title = store.activeMode == .eyeBreak
-            ? "Eye break: waiting for Done"
-            : "Next eye break: \(formatClock(bRem))"
-        menuWaterItem.title = "Next water: \(formatClock(wRem))"
+        let bRem = store.systemSleeping
+            ? sleepBreakRem
+            : (store.pausedUntil != nil ? store.pauseRemainingBreakSec : max(0, store.breakDeadline.timeIntervalSince(now)))
+        let wRem = store.systemSleeping
+            ? sleepWaterRem
+            : (store.pausedUntil != nil ? store.pauseRemainingWaterSec : max(0, store.waterDeadline.timeIntervalSince(now)))
+
+        if paused {
+            if let until = store.pausedUntil {
+                let left = formatClock(until.timeIntervalSince(now))
+                menuBreakItem.title = "Paused · \(left) left"
+                menuWaterItem.title = "Timers resume automatically"
+                menuPauseItem.title = "Paused (\(left) left)"
+            } else {
+                menuBreakItem.title = "Paused (screen sleeping/locked)"
+                menuWaterItem.title = "Resumes when unlocked"
+                menuPauseItem.title = "Pause for focus"
+            }
+        } else {
+            menuPauseItem.title = "Pause for focus"
+            menuBreakItem.title = store.activeMode == .eyeBreak
+                ? "Eye break: waiting for Done"
+                : "Next eye break: \(formatClock(bRem))\(store.meetingMode ? " (meeting)" : "")"
+            menuWaterItem.title = "Next water: \(formatClock(wRem))"
+        }
         let streak = store.currentStreak()
         menuStatsItem.title = "Streak: \(streak)d · Today: \(store.breaksToday)/\(store.dailyBreakGoal) breaks · \(store.waterToday)/\(store.dailyWaterGoal) water"
 
         if let button = statusItem.button {
-            button.title = store.activeMode == nil ? " \(formatClock(min(bRem, wRem)))" : " •"
+            if paused {
+                button.title = " Paused"
+            } else {
+                button.title = store.activeMode == nil ? " \(formatClock(min(bRem, wRem)))" : " •"
+            }
         }
     }
 
@@ -542,7 +1480,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let view = AvatarPeekView(
             store: store,
             avatarImage: avatarImage,
+            costumeImages: costumeAvatarImages,
             onDoneBreak: { [weak self] in self?.finishBreak(counted: true) },
+            onSnoozeBreak: { [weak self] in self?.snoozeBreak() },
             onDrinkWater: { [weak self] in self?.dismissWater(logged: true, snooze: false) },
             onSnoozeWater: { [weak self] in self?.dismissWater(logged: false, snooze: true) }
         )
@@ -556,17 +1496,36 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     private func showBreakPeek() {
+        if store.pausedUntil != nil {
+            store.resumeFromPause()
+            rebuildPauseMenu()
+        }
         if store.activeMode == .water {
             queuedWater = true
         }
         store.activeMode = .eyeBreak
         store.remainingOverlaySec = store.breakDurationSec
-        store.message = "Look 20 ft away"
+        store.message = store.nextBreakPrompt()
         activeEndTime = store.pinUntilDone ? nil : Date().addingTimeInterval(Double(store.breakDurationSec))
         showPanel()
     }
 
+    private func snoozeBreak() {
+        if !store.meetingMode {
+            store.skipsToday += 1
+            store.saveCounts()
+        }
+        store.activeMode = nil
+        store.breakDeadline = Date().addingTimeInterval(Double(store.activeBreakSnoozeMin() * 60))
+        hidePanel()
+        tick()
+    }
+
     private func showWaterPeek() {
+        if store.pausedUntil != nil {
+            store.resumeFromPause()
+            rebuildPauseMenu()
+        }
         if store.activeMode == .eyeBreak {
             queuedWater = true
             return
@@ -580,20 +1539,46 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         showPanel()
     }
 
+    private var celebrationWorkItem: DispatchWorkItem? = nil
+
+    private func showCelebration() {
+        celebrationWorkItem?.cancel()
+        store.activeMode = nil
+        store.celebrating = true
+        store.message = "Goals met! \(store.currentStreak())-day streak."
+        showPanel()
+        let item = DispatchWorkItem { [weak self] in
+            guard let self = self else { return }
+            self.store.celebrating = false
+            if self.store.activeMode == nil {
+                self.hidePanel()
+            }
+        }
+        celebrationWorkItem = item
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.85, execute: item)
+    }
+
     private func finishBreak(counted: Bool) {
+        var newlyHit = false
         if counted {
             store.breaksToday += 1
-            store.syncTodayGoalCompletion()
+            store.resetFocusSession()
+            newlyHit = store.syncTodayGoalCompletion()
             store.saveCounts()
+            rebuildHistoryMenu()
         }
         store.activeMode = nil
         store.breakDeadline = Date().addingTimeInterval(Double(store.breakIntervalMin * 60))
-        hidePanel()
         if queuedWater {
             queuedWater = false
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { [weak self] in
+            if newlyHit { showCelebration() } else { hidePanel() }
+            DispatchQueue.main.asyncAfter(deadline: .now() + (newlyHit ? 1.5 : 0.35)) { [weak self] in
                 self?.showWaterPeek()
             }
+        } else if newlyHit {
+            showCelebration()
+        } else {
+            hidePanel()
         }
     }
 
@@ -604,12 +1589,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             store.waterCupLevel = 0.0
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.65) { [weak self] in
                 guard let self = self else { return }
-                self.store.logWaterDrink()
+                let newlyHit = self.store.logWaterDrink()
                 self.store.waterDraining = false
                 self.store.waterCupLevel = 1.0
                 self.store.activeMode = nil
                 self.rebuildWaterLogMenu()
-                self.hidePanel()
+                self.rebuildHistoryMenu()
+                if newlyHit {
+                    self.showCelebration()
+                } else {
+                    self.hidePanel()
+                }
                 self.tick()
             }
             return
@@ -617,8 +1607,28 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         store.waterDraining = false
         store.waterCupLevel = 1.0
         store.activeMode = nil
-        store.waterDeadline = Date().addingTimeInterval(snooze ? 600 : Double(store.waterIntervalMin * 60))
+        store.waterDeadline = Date().addingTimeInterval(Double((snooze ? store.activeWaterSnoozeMin() : store.waterIntervalMin) * 60))
         hidePanel()
+    }
+
+    @objc private func pause30m() { pauseFor(30) }
+    @objc private func pause60m() { pauseFor(60) }
+    @objc private func pause120m() { pauseFor(120) }
+
+    private func pauseFor(_ minutes: Int) {
+        if store.activeMode == .water {
+            store.activeMode = nil
+            hidePanel()
+        }
+        store.pauseForMinutes(minutes)
+        rebuildPauseMenu()
+        tick()
+    }
+
+    @objc private func resumeNow() {
+        store.resumeFromPause()
+        rebuildPauseMenu()
+        tick()
     }
 
     @objc private func breakNow() { showBreakPeek() }
@@ -626,15 +1636,23 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     @objc private func logGlassFromMenu() {
         store.logWaterDrink()
         rebuildWaterLogMenu()
+        rebuildHistoryMenu()
         tick()
     }
     @objc private func undoLastWater() {
         store.undoLastWater()
         rebuildWaterLogMenu()
+        rebuildHistoryMenu()
         tick()
     }
 
     @objc private func skipNext() {
+        if store.pausedUntil != nil {
+            store.resumeFromPause()
+            rebuildPauseMenu()
+        }
+        store.skipsToday += 1
+        store.saveCounts()
         if store.breakDeadline <= store.waterDeadline {
             store.breakDeadline = Date().addingTimeInterval(Double(store.breakIntervalMin * 60))
         } else {
@@ -645,17 +1663,38 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     @objc private func resetTimers() {
         let now = Date()
+        store.pausedUntil = nil
+        store.pauseRemainingBreakSec = 0
+        store.pauseRemainingWaterSec = 0
+        store.savePauseState()
         store.breakDeadline = now.addingTimeInterval(Double(store.breakIntervalMin * 60))
         store.waterDeadline = now.addingTimeInterval(Double(store.waterIntervalMin * 60))
+        store.resetFocusSession()
         store.activeMode = nil
         queuedWater = false
         hidePanel()
+        rebuildPauseMenu()
         tick()
     }
 
     @objc private func togglePin() {
         store.pinUntilDone.toggle()
         menuPinItem.state = store.pinUntilDone ? .on : .off
+    }
+
+    @objc private func toggleLaunchAtLogin() {
+        if #available(macOS 13.0, *) {
+            do {
+                if SMAppService.mainApp.status == .enabled {
+                    try SMAppService.mainApp.unregister()
+                } else {
+                    try SMAppService.mainApp.register()
+                }
+            } catch {
+                NSLog("Pause: failed to update launch-at-login setting: \(error.localizedDescription)")
+            }
+            syncLaunchAtLoginMenuItem()
+        }
     }
 
     @objc private func quitApp() {
