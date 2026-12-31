@@ -145,6 +145,67 @@
       text-overflow: ellipsis;
     }
 
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+
+    .streak-badge {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      min-height: 40px;
+      padding: 0 11px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text-muted);
+      font-size: 13px;
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+      flex-shrink: 0;
+      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
+      transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease, transform 120ms ease;
+    }
+
+    .streak-badge:hover {
+      background: var(--surface-subtle);
+      border-color: var(--border-strong);
+      color: var(--text);
+    }
+
+    .streak-badge:active {
+      transform: scale(0.98);
+    }
+
+    .streak-badge svg {
+      width: 14px;
+      height: 14px;
+      flex-shrink: 0;
+    }
+
+    .streak-badge.is-active {
+      color: var(--text);
+    }
+
+    .streak-badge.is-active svg {
+      color: var(--accent);
+    }
+
+    .streak-badge.is-complete {
+      background: var(--accent-soft);
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+
+    .streak-badge.is-complete svg {
+      fill: currentColor;
+    }
+
     .icon-btn {
       display: inline-flex;
       align-items: center;
@@ -285,6 +346,15 @@
       letter-spacing: -0.025em;
       line-height: 1.1;
       font-variant-numeric: tabular-nums;
+      display: flex;
+      align-items: baseline;
+      gap: 3px;
+    }
+
+    .stat-goal {
+      font-size: 13px;
+      font-weight: 500;
+      color: var(--text-tertiary);
     }
 
     .stat-label {
@@ -721,6 +791,221 @@
       background: var(--accent);
       transform-origin: left center;
       transition: transform 250ms linear;
+    }
+
+    /* Compact dock row holding live emptying water cup button + avatar */
+    .dock-row {
+      display: flex;
+      align-items: flex-end;
+      gap: 8px;
+    }
+
+    .dock-cup-btn {
+      min-width: 44px;
+      min-height: 54px;
+      padding: 6px 7px 5px;
+      margin-bottom: 10px;
+      border-radius: 14px;
+      border: 1px solid var(--border);
+      background: var(--surface-elevated);
+      -webkit-backdrop-filter: blur(20px);
+      backdrop-filter: blur(20px);
+      box-shadow: var(--shadow-float);
+      color: var(--text);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 3px;
+      pointer-events: auto;
+      transition: transform 160ms cubic-bezier(0.22, 1, 0.36, 1), border-color 160ms ease;
+    }
+
+    .dock-cup-btn:hover {
+      transform: translateY(-2px);
+      border-color: var(--border-strong);
+    }
+
+    .dock-cup-btn:active {
+      transform: translateY(0) scale(0.96);
+    }
+
+    .dock-cup-btn.is-active {
+      border-color: var(--accent);
+    }
+
+    .dock-cup-count {
+      font-size: 11px;
+      font-weight: 700;
+      line-height: 1;
+      font-variant-numeric: tabular-nums;
+      color: var(--text-muted);
+    }
+
+    .dock-cup-btn.is-active .dock-cup-count {
+      color: var(--accent);
+    }
+
+    /* Shared CSS-clipped draining water cup (zero SVG <defs> IDs) */
+    .water-cup {
+      position: relative;
+      width: 24px;
+      height: 28px;
+      flex-shrink: 0;
+      --cup-level: 1;
+      display: inline-block;
+    }
+
+    .water-cup-lg {
+      width: 30px;
+      height: 34px;
+    }
+
+    .water-cup-inner {
+      position: absolute;
+      inset: 0;
+      clip-path: polygon(16% 18%, 84% 18%, 74% 87%, 26% 87%);
+      background: var(--ring-track);
+      overflow: hidden;
+    }
+
+    .water-cup-liquid {
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      height: 100%;
+      background: var(--accent);
+      transform-origin: bottom center;
+      transform: scaleY(var(--cup-level));
+      transition: transform 420ms cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .water-cup-liquid::before {
+      content: "";
+      position: absolute;
+      left: -6%;
+      right: -6%;
+      top: 0;
+      height: 3px;
+      background: rgba(255, 255, 255, 0.55);
+      border-radius: 999px;
+    }
+
+    .water-cup.is-draining .water-cup-liquid {
+      transform: scaleY(0);
+      transition: transform 620ms cubic-bezier(0.4, 0, 0.2, 1);
+    }
+
+    .water-cup.is-draining {
+      animation: cupTipDrain 620ms cubic-bezier(0.4, 0, 0.2, 1) forwards;
+    }
+
+    .water-cup.is-refilling .water-cup-liquid {
+      transition: transform 520ms cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    @keyframes cupTipDrain {
+      0% { transform: rotate(0deg); }
+      30% { transform: rotate(-16deg) translateY(-1px); }
+      82% { transform: rotate(-12deg) translateY(-1px); }
+      100% { transform: rotate(0deg); }
+    }
+
+    .water-cup-glass {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+    }
+
+    .water-cup-glass path {
+      fill: none;
+      stroke: currentColor;
+      stroke-width: 1.9;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+      opacity: 0.72;
+    }
+
+    .water-cup-glass .cup-shine {
+      stroke: rgba(255, 255, 255, 0.52);
+      stroke-width: 1.4;
+      opacity: 0.9;
+    }
+
+    .speech-log-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      width: 100%;
+    }
+
+    .speech-close-btn {
+      width: 24px;
+      height: 24px;
+      border-radius: 7px;
+      border: none;
+      background: transparent;
+      color: var(--text-tertiary);
+      font-size: 16px;
+      line-height: 1;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      padding: 0;
+      flex-shrink: 0;
+    }
+
+    .speech-close-btn:hover {
+      background: var(--surface-subtle);
+      color: var(--text);
+    }
+
+    .speech-log {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      max-height: 132px;
+      overflow-y: auto;
+      padding: 4px 0;
+      border-top: 1px solid var(--border);
+      border-bottom: 1px solid var(--border);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .speech-log-empty {
+      font-size: 11.5px;
+      color: var(--text-muted);
+      padding: 6px 0;
+      margin: 0;
+    }
+
+    .speech-log-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      font-size: 12px;
+      padding: 4px 2px;
+      color: var(--text);
+    }
+
+    .speech-log-num {
+      color: var(--text-muted);
+      font-weight: 500;
+    }
+
+    .speech-log-time {
+      font-weight: 600;
+    }
+
+    .mac-peek-cup-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
     }
 
     .avatar-button {
@@ -1372,11 +1657,18 @@
       .mini-ring .ring-fg,
       .break-ring-svg .ring-fg,
       .water-progress-fill,
+      .water-cup-liquid,
+      .dock-cup-btn,
       .switch-track::after,
       .icon-btn,
       .btn,
       .help-chevron {
         transition: opacity 160ms ease !important;
+      }
+
+      .water-cup.is-draining {
+        animation: none !important;
+        transform: none !important;
       }
     }
 
@@ -1390,6 +1682,12 @@
     @media (max-width: 390px) {
       .timers-grid {
         grid-template-columns: 1fr;
+      }
+      .streak-badge {
+        padding: 0 9px;
+      }
+      .icon-btn {
+        padding: 0 11px;
       }
       .avatar-button,
       .avatar-stage {
@@ -1844,13 +2142,21 @@
         <h1 class="brand-title">Pause</h1>
         <span class="brand-sub" id="todaySubtitle">20-20-20 breaks &amp; water</span>
       </div>
-      <button type="button" class="icon-btn" id="openSettingsBtn" aria-haspopup="dialog" aria-controls="settingsSheet">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <circle cx="12" cy="12" r="3"></circle>
-          <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.01a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.01a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
-        </svg>
-        Settings
-      </button>
+      <div class="header-actions">
+        <button type="button" class="streak-badge" id="streakBadgeBtn" aria-label="Daily goal streak: 0 days">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M12 2.5c.8 2.8 3.6 4.7 4.7 7.6a6 6 0 0 1-11.4 2.4c-.3-1.6.4-3.4 1.5-4.6.2 1.2.9 2.1 1.7 2.4C8.4 7.3 10.1 4.6 12 2.5z"></path>
+          </svg>
+          <span id="streakBadgeCount">0d</span>
+        </button>
+        <button type="button" class="icon-btn" id="openSettingsBtn" aria-haspopup="dialog" aria-controls="settingsSheet">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="3"></circle>
+            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.01a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.01a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+          </svg>
+          Settings
+        </button>
+      </div>
     </header>
 
     <section class="timers-grid" aria-label="Upcoming reminders">
@@ -1882,11 +2188,11 @@
     <section class="card summary-card" aria-label="Today's progress and avatar">
       <div class="stats-pair">
         <div class="stat">
-          <div class="stat-value" id="breaksTodayVal">0</div>
+          <div class="stat-value"><span id="breaksTodayVal">0</span><span class="stat-goal" id="breakGoalHint">/8</span></div>
           <div class="stat-label">Breaks today</div>
         </div>
         <div class="stat">
-          <div class="stat-value" id="waterTodayVal">0</div>
+          <div class="stat-value"><span id="waterTodayVal">0</span><span class="stat-goal" id="waterGoalHint">/8</span></div>
           <div class="stat-label">Water glasses</div>
         </div>
       </div>
@@ -1941,10 +2247,11 @@
       </summary>
       <div class="help-body">
         <p><strong>No screens between you and your work:</strong> Reminders never dim, blur, or cover your page. Your miniature avatar peeks out and delivers every break, water reminder, and confirmation in its speech bubble.</p>
+        <p><strong>Eye-break acknowledgement:</strong> When an eye break starts, the rest timer counts down and waits for you to click <strong>Done</strong> before starting the next break countdown.</p>
         <p><strong>Stay on screen:</strong> Click <strong>Float on top</strong> (Chrome or Edge) to pin the avatar and speech bubble above your working apps. If you switch tabs or screens during a reminder, it waits quietly until you return or dismiss it. Enable <strong>Browser notifications</strong> in Settings for alerts that stay on screen until clicked.</p>
         <p><strong>Background limit:</strong> A Web Worker keeps timers running in background tabs, but closing or quitting the app stops alerts. A standalone web file cannot force itself over macOS full-screen Spaces—only a native macOS app or menu-bar wrapper can do that OS-wide.</p>
         <p><strong>Install on macOS:</strong> Open this file in Safari or Chrome, then choose <strong>File &rarr; Add to Dock</strong> (Safari) or <strong>File &rarr; Install app</strong> (Chrome) to run it in its own window.</p>
-        <p><strong>Privacy:</strong> Everything — intervals, counts, and your avatar image — stays inside this browser&rsquo;s <code>localStorage</code> with zero network calls.</p>
+        <p><strong>Privacy:</strong> Everything — intervals, goals, streaks, counts, and your avatar image — stays inside this browser&rsquo;s <code>localStorage</code> with zero network calls.</p>
       </div>
     </details>
   </main>
@@ -1960,11 +2267,25 @@
           </svg>
           <span class="speech-ring-count" id="speechRingCount">20</span>
         </div>
-        <div>
-          <span class="speech-text" id="speechText"></span>
+        <div class="water-cup water-cup-lg hidden" id="speechCupWrap" aria-hidden="true">
+          <div class="water-cup-inner">
+            <div class="water-cup-liquid"></div>
+          </div>
+          <svg class="water-cup-glass" viewBox="0 0 28 32" focusable="false">
+            <path d="M4.5 5.5 L7.4 27.2 Q7.7 28.5 9.1 28.5 L18.9 28.5 Q20.3 28.5 20.6 27.2 L23.5 5.5"></path>
+            <path d="M3.6 5.5 L24.4 5.5"></path>
+            <path class="cup-shine" d="M8.6 9.5 L10.2 23.5"></path>
+          </svg>
+        </div>
+        <div style="min-width:0;flex:1;">
+          <div class="speech-log-head">
+            <span class="speech-text" id="speechText"></span>
+            <button type="button" class="speech-close-btn hidden" id="speechCloseBtn" aria-label="Close water log">&times;</button>
+          </div>
           <span class="speech-sub hidden" id="speechSub"></span>
         </div>
       </div>
+      <div class="speech-log hidden" id="speechLog" aria-label="Today's water log"></div>
       <div class="speech-actions hidden" id="speechActions">
         <button type="button" class="speech-btn speech-btn-primary" id="speechPrimaryBtn">Done</button>
         <button type="button" class="speech-btn hidden" id="speechSecondaryBtn">Snooze 10m</button>
@@ -1973,9 +2294,24 @@
         <div class="speech-progress-fill" id="speechProgressFill"></div>
       </div>
     </div>
-    <button type="button" class="avatar-button" id="floatingAvatarBtn" aria-label="Wave reminder avatar">
-      <span class="avatar-stage" id="floatingAvatarStage"></span>
-    </button>
+    <div class="dock-row">
+      <button type="button" class="dock-cup-btn" id="dockCupBtn" aria-label="Open today's water log" aria-expanded="false">
+        <span class="water-cup" id="dockWaterCup" aria-hidden="true">
+          <span class="water-cup-inner">
+            <span class="water-cup-liquid"></span>
+          </span>
+          <svg class="water-cup-glass" viewBox="0 0 28 32" focusable="false">
+            <path d="M4.5 5.5 L7.4 27.2 Q7.7 28.5 9.1 28.5 L18.9 28.5 Q20.3 28.5 20.6 27.2 L23.5 5.5"></path>
+            <path d="M3.6 5.5 L24.4 5.5"></path>
+            <path class="cup-shine" d="M8.6 9.5 L10.2 23.5"></path>
+          </svg>
+        </span>
+        <span class="dock-cup-count" id="dockCupCount">0</span>
+      </button>
+      <button type="button" class="avatar-button" id="floatingAvatarBtn" aria-label="Wave reminder avatar">
+        <span class="avatar-stage" id="floatingAvatarStage"></span>
+      </button>
+    </div>
   </div>
 
   <!-- Settings sheet -->
@@ -2009,6 +2345,22 @@
             <span>5 to 240 minutes (default 60)</span>
           </label>
           <input class="num-input" id="waterIntervalInput" type="number" min="5" max="240" step="1" required />
+        </div>
+
+        <div class="field-row">
+          <label class="field-label" for="dailyBreakGoalInput">
+            <strong>Daily eye-break goal</strong>
+            <span>1 to 60 breaks for streak (default 8)</span>
+          </label>
+          <input class="num-input" id="dailyBreakGoalInput" type="number" min="1" max="60" step="1" required />
+        </div>
+
+        <div class="field-row">
+          <label class="field-label" for="dailyWaterGoalInput">
+            <strong>Daily water goal</strong>
+            <span>1 to 30 glasses for streak (default 8)</span>
+          </label>
+          <input class="num-input" id="dailyWaterGoalInput" type="number" min="1" max="30" step="1" required />
         </div>
 
         <div class="divider-h"></div>
@@ -2052,8 +2404,8 @@
 
         <div class="field-row">
           <label class="field-label" for="pinRemindersToggle">
-            <strong>Keep until I click Done</strong>
-            <span>Disable auto-dismiss on reminders</span>
+            <strong>Keep water reminder until Done</strong>
+            <span>Eye breaks always wait for Done</span>
           </label>
           <span class="switch">
             <input type="checkbox" id="pinRemindersToggle" />
@@ -2120,7 +2472,19 @@
             <span class="mac-peek-kicker" id="macPeekKicker">Eye break</span>
             <span class="mac-peek-timer" id="macPeekTimer">20s</span>
           </div>
-          <p class="mac-peek-title" id="macPeekTitle">Look 20 feet away for 20 seconds.</p>
+          <div class="mac-peek-cup-row">
+            <div class="water-cup water-cup-lg hidden" id="macPeekCup" aria-hidden="true">
+              <div class="water-cup-inner">
+                <div class="water-cup-liquid"></div>
+              </div>
+              <svg class="water-cup-glass" viewBox="0 0 28 32" focusable="false">
+                <path d="M4.5 5.5 L7.4 27.2 Q7.7 28.5 9.1 28.5 L18.9 28.5 Q20.3 28.5 20.6 27.2 L23.5 5.5"></path>
+                <path d="M3.6 5.5 L24.4 5.5"></path>
+                <path class="cup-shine" d="M8.6 9.5 L10.2 23.5"></path>
+              </svg>
+            </div>
+            <p class="mac-peek-title" id="macPeekTitle">Look 20 feet away for 20 seconds.</p>
+          </div>
           <div class="mac-peek-actions">
             <button type="button" class="btn btn-primary" id="macPeekPrimaryBtn">Done</button>
             <button type="button" class="btn hidden" id="macPeekSecondaryBtn">Snooze 10m</button>
@@ -2194,6 +2558,8 @@
         breakIntervalMin: 20,
         breakDurationSec: 20,
         waterIntervalMin: 60,
+        dailyBreakGoal: 8,
+        dailyWaterGoal: 8,
         soundEnabled: false,
         notifEnabled: false,
         pinReminders: false
@@ -2210,12 +2576,29 @@
           '<path d="M64 90 Q80 104 96 90" fill="none" stroke="#ffffff" stroke-width="5" stroke-linecap="round"/>' +
         '</svg>';
 
-      function todayKey() {
-        var d = new Date();
+      function dateKeyFromDate(d) {
         var y = d.getFullYear();
         var m = String(d.getMonth() + 1).padStart(2, '0');
         var day = String(d.getDate()).padStart(2, '0');
         return y + '-' + m + '-' + day;
+      }
+
+      function todayKey() {
+        return dateKeyFromDate(new Date());
+      }
+
+      function shiftDayKey(key, deltaDays) {
+        var parts = String(key).split('-');
+        if (parts.length !== 3) return todayKey();
+        var y = Number(parts[0]);
+        var m = Number(parts[1]);
+        var d = Number(parts[2]);
+        if (!Number.isFinite(y) || !Number.isFinite(m) || !Number.isFinite(d)) return todayKey();
+        return dateKeyFromDate(new Date(y, m - 1, d + deltaDays));
+      }
+
+      function isValidDayKey(value) {
+        return typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value);
       }
 
       function clamp(num, min, max, fallback) {
@@ -2264,6 +2647,8 @@
           breakIntervalMin: clamp(parsed && parsed.breakIntervalMin, 1, 60, DEFAULTS.breakIntervalMin),
           breakDurationSec: clamp(parsed && parsed.breakDurationSec, 5, 60, DEFAULTS.breakDurationSec),
           waterIntervalMin: clamp(parsed && parsed.waterIntervalMin, 5, 240, DEFAULTS.waterIntervalMin),
+          dailyBreakGoal: clamp(parsed && parsed.dailyBreakGoal, 1, 60, DEFAULTS.dailyBreakGoal),
+          dailyWaterGoal: clamp(parsed && parsed.dailyWaterGoal, 1, 30, DEFAULTS.dailyWaterGoal),
           soundEnabled: Boolean(parsed && parsed.soundEnabled),
           notifEnabled: Boolean(parsed && parsed.notifEnabled),
           pinReminders: Boolean(parsed && parsed.pinReminders)
@@ -2277,17 +2662,35 @@
           ? parsed.waterDeadline
           : now + settings.waterIntervalMin * 60000;
 
+        var rawWaterLog = sameDay && parsed && Array.isArray(parsed.waterLog) ? parsed.waterLog : [];
+        var waterLog = rawWaterLog
+          .filter(function (ts) { return typeof ts === 'number' && Number.isFinite(ts) && ts > 0; })
+          .slice(-200);
+        var legacyWaterToday = sameDay ? clamp(parsed && parsed.waterToday, 0, 9999, 0) : 0;
+        var waterToday = sameDay ? Math.max(waterLog.length, legacyWaterToday) : 0;
+
+        var rawDays = parsed && Array.isArray(parsed.completedDays) ? parsed.completedDays : [];
+        var daySet = {};
+        rawDays.forEach(function (dk) {
+          if (isValidDayKey(dk)) daySet[dk] = true;
+        });
+        var completedDays = Object.keys(daySet).sort().slice(-400);
+
         return {
           breakIntervalMin: settings.breakIntervalMin,
           breakDurationSec: settings.breakDurationSec,
           waterIntervalMin: settings.waterIntervalMin,
+          dailyBreakGoal: settings.dailyBreakGoal,
+          dailyWaterGoal: settings.dailyWaterGoal,
           soundEnabled: settings.soundEnabled,
           notifEnabled: settings.notifEnabled,
           pinReminders: settings.pinReminders,
           breakDeadline: breakDeadline,
           waterDeadline: waterDeadline,
           breaksToday: sameDay ? clamp(parsed && parsed.breaksToday, 0, 9999, 0) : 0,
-          waterToday: sameDay ? clamp(parsed && parsed.waterToday, 0, 9999, 0) : 0,
+          waterToday: waterToday,
+          waterLog: waterLog,
+          completedDays: completedDays,
           dayKey: todayKey()
         };
       }
@@ -2306,6 +2709,10 @@
       var activeWaterRemainingMs = 0; // remaining ms on active water card (> 0 when active)
       var activeBreak = false;
       var activeWater = false;
+      var activeWaterLog = false;
+      var waterDraining = false;
+      var waterDrainTimer = null;
+      var DRAIN_MS = 620;
       var lastTickMs = Date.now();
       var queuedWater = false;      // if water hits during an eye break, show after break closes
       var activeNotification = null;
@@ -2332,7 +2739,14 @@
         waterMiniRing: document.getElementById('waterMiniRing'),
         breaksTodayVal: document.getElementById('breaksTodayVal'),
         waterTodayVal: document.getElementById('waterTodayVal'),
+        breakGoalHint: document.getElementById('breakGoalHint'),
+        waterGoalHint: document.getElementById('waterGoalHint'),
+        streakBadgeBtn: document.getElementById('streakBadgeBtn'),
+        streakBadgeCount: document.getElementById('streakBadgeCount'),
         avatarPreviewSlot: document.getElementById('avatarPreviewSlot'),
+        dockCupBtn: document.getElementById('dockCupBtn'),
+        dockWaterCup: document.getElementById('dockWaterCup'),
+        dockCupCount: document.getElementById('dockCupCount'),
         floatingAvatarStage: document.getElementById('floatingAvatarStage'),
         floatingAvatarBtn: document.getElementById('floatingAvatarBtn'),
         previewGreetBtn: document.getElementById('previewGreetBtn'),
@@ -2340,8 +2754,11 @@
         speechRingWrap: document.getElementById('speechRingWrap'),
         speechRingFg: document.getElementById('speechRingFg'),
         speechRingCount: document.getElementById('speechRingCount'),
+        speechCupWrap: document.getElementById('speechCupWrap'),
+        speechCloseBtn: document.getElementById('speechCloseBtn'),
         speechText: document.getElementById('speechText'),
         speechSub: document.getElementById('speechSub'),
+        speechLog: document.getElementById('speechLog'),
         speechActions: document.getElementById('speechActions'),
         speechPrimaryBtn: document.getElementById('speechPrimaryBtn'),
         speechSecondaryBtn: document.getElementById('speechSecondaryBtn'),
@@ -2362,6 +2779,8 @@
         breakIntervalInput: document.getElementById('breakIntervalInput'),
         breakDurationInput: document.getElementById('breakDurationInput'),
         waterIntervalInput: document.getElementById('waterIntervalInput'),
+        dailyBreakGoalInput: document.getElementById('dailyBreakGoalInput'),
+        dailyWaterGoalInput: document.getElementById('dailyWaterGoalInput'),
         settingsAvatarPreview: document.getElementById('settingsAvatarPreview'),
         avatarFileInput: document.getElementById('avatarFileInput'),
         resetAvatarBtn: document.getElementById('resetAvatarBtn'),
@@ -2378,6 +2797,7 @@
         macPeekCard: document.getElementById('macPeekCard'),
         macPeekKicker: document.getElementById('macPeekKicker'),
         macPeekTimer: document.getElementById('macPeekTimer'),
+        macPeekCup: document.getElementById('macPeekCup'),
         macPeekTitle: document.getElementById('macPeekTitle'),
         macPeekPrimaryBtn: document.getElementById('macPeekPrimaryBtn'),
         macPeekSecondaryBtn: document.getElementById('macPeekSecondaryBtn'),
@@ -2400,6 +2820,8 @@
           breakIntervalMin: state.breakIntervalMin,
           breakDurationSec: state.breakDurationSec,
           waterIntervalMin: state.waterIntervalMin,
+          dailyBreakGoal: state.dailyBreakGoal,
+          dailyWaterGoal: state.dailyWaterGoal,
           soundEnabled: state.soundEnabled,
           notifEnabled: state.notifEnabled,
           pinReminders: state.pinReminders,
@@ -2407,8 +2829,58 @@
           waterDeadline: state.waterDeadline,
           breaksToday: state.breaksToday,
           waterToday: state.waterToday,
+          waterLog: state.waterLog.slice(-200),
+          completedDays: state.completedDays.slice(-400),
           dayKey: state.dayKey
         }));
+      }
+
+      function computeStreakStats() {
+        var set = {};
+        state.completedDays.forEach(function (dk) {
+          set[dk] = true;
+        });
+        var today = todayKey();
+        var doneToday = Boolean(set[today]);
+        var cursor = doneToday ? today : shiftDayKey(today, -1);
+        var current = 0;
+        while (set[cursor]) {
+          current += 1;
+          cursor = shiftDayKey(cursor, -1);
+        }
+        var sorted = Object.keys(set).sort();
+        var best = 0;
+        var run = 0;
+        var prev = null;
+        sorted.forEach(function (dk) {
+          if (prev && shiftDayKey(prev, 1) === dk) {
+            run += 1;
+          } else {
+            run = 1;
+          }
+          if (run > best) best = run;
+          prev = dk;
+        });
+        return { current: current, best: best, doneToday: doneToday };
+      }
+
+      // Sync today's goal completion in completedDays; returns true if newly completed today
+      function syncTodayGoalCompletion() {
+        var today = todayKey();
+        var met = state.breaksToday >= state.dailyBreakGoal && state.waterToday >= state.dailyWaterGoal;
+        var idx = state.completedDays.indexOf(today);
+        if (met && idx === -1) {
+          state.completedDays.push(today);
+          state.completedDays.sort();
+          if (state.completedDays.length > 400) {
+            state.completedDays = state.completedDays.slice(-400);
+          }
+          return true;
+        }
+        if (!met && idx !== -1) {
+          state.completedDays.splice(idx, 1);
+        }
+        return false;
       }
 
       var avatarRenderSeq = 0;
@@ -2496,14 +2968,33 @@
       function clearBubbleReminderChrome() {
         els.speechBubble.classList.remove('is-reminder');
         els.speechRingWrap.classList.add('hidden');
+        els.speechCupWrap.classList.add('hidden');
+        els.speechCupWrap.classList.remove('is-draining', 'is-refilling');
+        els.speechCloseBtn.classList.add('hidden');
         els.speechSub.classList.add('hidden');
+        els.speechLog.classList.add('hidden');
         els.speechActions.classList.add('hidden');
         els.speechSecondaryBtn.classList.add('hidden');
         els.speechProgress.classList.add('hidden');
+        els.speechPrimaryBtn.disabled = false;
+        els.speechSecondaryBtn.disabled = false;
+        els.dockCupBtn.classList.remove('is-active');
+        els.dockCupBtn.setAttribute('aria-expanded', 'false');
+      }
+
+      function setCupLevel(el, level) {
+        if (!el) return;
+        var clamped = Math.max(0, Math.min(1, level));
+        el.style.setProperty('--cup-level', clamped.toFixed(4));
+      }
+
+      function formatLogTime(ts) {
+        return new Date(ts).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
       }
 
       function showBubble(message) {
         if (activeBreak || activeWater) return;
+        activeWaterLog = false;
         clearBubbleReminderChrome();
         els.speechText.textContent = message;
         els.speechBubble.classList.remove('is-visible');
@@ -2511,7 +3002,7 @@
         els.speechBubble.classList.add('is-visible');
         if (bubbleTimer) clearTimeout(bubbleTimer);
         bubbleTimer = setTimeout(function () {
-          if (!activeBreak && !activeWater) {
+          if (!activeBreak && !activeWater && !activeWaterLog) {
             els.speechBubble.classList.remove('is-visible');
           }
         }, 6200);
@@ -2642,36 +3133,58 @@
       function syncPipWindow(now) {
         if (!pipWindow || pipWindow.closed || !pipEls) return;
         var doc = pipWindow.document;
+        var wTotal = state.waterIntervalMin * 60000;
+        var wRem = activeWater ? 0 : Math.max(0, state.waterDeadline - now);
+        var idleLevel = Math.max(0, Math.min(1, wRem / wTotal));
+        if (pipEls.cup) {
+          if (waterDraining) {
+            pipEls.cup.classList.add('is-draining');
+            pipEls.cup.style.setProperty('--cup-level', '0');
+          } else {
+            pipEls.cup.classList.remove('is-draining');
+            var cupLv = activeWater
+              ? (state.pinReminders ? 1 : Math.max(0, Math.min(1, activeWaterRemainingMs / WATER_AUTO_MS)))
+              : idleLevel;
+            pipEls.cup.style.setProperty('--cup-level', cupLv.toFixed(4));
+          }
+        }
         if (activeBreak) {
           doc.body.className = 'mode-break';
-          pipEls.status.textContent = 'Eye break';
-          pipEls.headline.textContent = 'Look 20 ft away';
-          pipEls.sub.textContent = (state.pinReminders || (document.hidden && !pipWindow))
-            ? 'Click Done when ready'
-            : Math.ceil(activeBreakRemainingMs / 1000) + ' s left';
+          var breakRestDone = activeBreakRemainingMs <= 0 && !state.pinReminders;
+          pipEls.status.textContent = breakRestDone ? 'Break ready' : 'Eye break';
+          pipEls.headline.textContent = breakRestDone ? 'Click Done' : 'Look 20 ft away';
+          pipEls.sub.textContent = breakRestDone
+            ? 'Next timer waits for you'
+            : ((state.pinReminders || (document.hidden && !pipWindow))
+                ? 'Click Done when ready'
+                : Math.ceil(activeBreakRemainingMs / 1000) + ' s left');
           pipEls.primaryBtn.textContent = 'Done';
+          pipEls.primaryBtn.disabled = false;
           pipEls.secondaryBtn.style.display = 'none';
           return;
         }
         if (activeWater) {
           doc.body.className = 'mode-water';
           pipEls.status.textContent = 'Hydrate';
-          pipEls.headline.textContent = 'Drink water';
-          pipEls.sub.textContent = state.pinReminders
-            ? 'Click when finished'
-            : 'Auto-dismisses in ' + Math.ceil(activeWaterRemainingMs / 1000) + ' s';
-          pipEls.primaryBtn.textContent = 'Drink water';
-          pipEls.secondaryBtn.style.display = 'inline-flex';
+          pipEls.headline.textContent = waterDraining ? 'Cheers!' : 'Drink water';
+          pipEls.sub.textContent = waterDraining
+            ? 'Draining & logging...'
+            : (state.pinReminders
+                ? 'Click when finished'
+                : 'Auto-dismisses in ' + Math.ceil(activeWaterRemainingMs / 1000) + ' s');
+          pipEls.primaryBtn.textContent = waterDraining ? 'Logging...' : 'Drink water';
+          pipEls.primaryBtn.disabled = waterDraining;
+          pipEls.secondaryBtn.style.display = waterDraining ? 'none' : 'inline-flex';
           pipEls.secondaryBtn.textContent = 'Snooze 10m';
           return;
         }
         doc.body.className = 'mode-idle';
         var bRem = Math.max(0, state.breakDeadline - now);
-        var wRem = Math.max(0, state.waterDeadline - now);
-        pipEls.status.textContent = 'Running';
+        pipEls.status.textContent = state.waterToday + ' glasses today';
         pipEls.headline.textContent = formatClock(bRem);
         pipEls.sub.textContent = 'Break \u00b7 Water ' + formatClock(wRem);
         pipEls.primaryBtn.textContent = 'Break now';
+        pipEls.primaryBtn.disabled = false;
         pipEls.secondaryBtn.style.display = 'inline-flex';
         pipEls.secondaryBtn.textContent = 'Water';
       }
@@ -2685,38 +3198,67 @@
           closePipWindow();
           return;
         }
-        window.documentPictureInPicture.requestWindow({ width: 290, height: 196 }).then(function (win) {
+        window.documentPictureInPicture.requestWindow({ width: 312, height: 196 }).then(function (win) {
           pipWindow = win;
           var doc = win.document;
           doc.title = 'Pause';
           var style = doc.createElement('style');
           style.textContent =
-            ':root{color-scheme:light dark;--bg:#f5f5f7;--card:#ffffff;--ink:#1d1d1f;--muted:#636368;--line:rgba(0,0,0,.09);--accent:#0071e3;--accent-ink:#fff;--sub:#efeff2}' +
-            '@media(prefers-color-scheme:dark){:root{--bg:#1c1c1e;--card:#26262a;--ink:#f5f5f7;--muted:#a1a1a6;--line:rgba(255,255,255,.1);--accent:#2997ff;--accent-ink:#0b111a;--sub:#323236}}' +
+            ':root{color-scheme:light dark;--bg:#f5f5f7;--card:#ffffff;--ink:#1d1d1f;--muted:#636368;--line:rgba(0,0,0,.09);--track:rgba(0,0,0,.1);--accent:#0071e3;--accent-ink:#fff;--sub:#efeff2}' +
+            '@media(prefers-color-scheme:dark){:root{--bg:#1c1c1e;--card:#26262a;--ink:#f5f5f7;--muted:#a1a1a6;--line:rgba(255,255,255,.1);--track:rgba(255,255,255,.14);--accent:#2997ff;--accent-ink:#0b111a;--sub:#323236}}' +
             '*{box-sizing:border-box}html,body{margin:0;padding:0;height:100%;font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text",system-ui,sans-serif;background:var(--bg);color:var(--ink)}' +
             'body{padding:12px;display:flex;flex-direction:column;justify-content:space-between;gap:10px}' +
             'body.mode-break,body.mode-water{background:var(--accent);color:var(--accent-ink)}' +
             'body.mode-break .sub,body.mode-water .sub,body.mode-break .status,body.mode-water .status{color:inherit;opacity:.85}' +
-            '.top{display:flex;align-items:center;gap:12px;min-width:0}' +
-            '.av{width:64px;height:64px;flex-shrink:0;display:flex;align-items:center;justify-content:center;animation:bob 2.8s ease-in-out infinite}' +
-            '.av img,.av svg{max-width:64px;max-height:64px;width:auto;height:auto;object-fit:contain;display:block}' +
+            '.top{display:flex;align-items:center;gap:10px;min-width:0}' +
+            '.av{width:60px;height:60px;flex-shrink:0;display:flex;align-items:center;justify-content:center;animation:bob 2.8s ease-in-out infinite}' +
+            '.av img,.av svg{max-width:60px;max-height:60px;width:auto;height:auto;object-fit:contain;display:block}' +
+            '.cup{position:relative;width:28px;height:32px;flex-shrink:0;--cup-level:1}' +
+            '.cup-in{position:absolute;inset:0;clip-path:polygon(16% 18%,84% 18%,74% 87%,26% 87%);background:var(--track);overflow:hidden}' +
+            '.cup-liq{position:absolute;left:0;right:0;bottom:0;height:100%;background:var(--accent);transform-origin:bottom center;transform:scaleY(var(--cup-level));transition:transform 420ms cubic-bezier(.22,1,.36,1)}' +
+            'body.mode-water .cup-in{background:rgba(255,255,255,.26)}body.mode-water .cup-liq{background:#fff}' +
+            '.cup.is-draining .cup-liq{transform:scaleY(0);transition:transform 620ms cubic-bezier(.4,0,.2,1)}' +
+            '.cup.is-draining{animation:tip 620ms cubic-bezier(.4,0,.2,1) forwards}' +
+            '.cup svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}' +
+            '.cup path{fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round;opacity:.75}' +
             '.meta{min-width:0;flex:1}' +
             '.status{font-size:11px;font-weight:600;color:var(--muted)}' +
-            '.head{font-size:24px;font-weight:700;letter-spacing:-.025em;line-height:1.1;font-variant-numeric:tabular-nums;margin-top:2px}' +
+            '.head{font-size:22px;font-weight:700;letter-spacing:-.025em;line-height:1.1;font-variant-numeric:tabular-nums;margin-top:2px}' +
             '.sub{font-size:12px;color:var(--muted);margin-top:3px;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}' +
             '.acts{display:flex;gap:8px}' +
             'button{flex:1;min-height:36px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);font:inherit;font-size:13px;font-weight:600;cursor:pointer;padding:0 10px}' +
+            'button:disabled{opacity:.7;cursor:default}' +
             'button.p{background:var(--accent);color:var(--accent-ink);border-color:transparent}' +
             'body.mode-break button.p,body.mode-water button.p{background:#fff;color:#0071e3}' +
             'body.mode-break button.s,body.mode-water button.s{background:rgba(255,255,255,.2);color:inherit;border-color:transparent}' +
             '@keyframes bob{0%,100%{transform:translateY(0)}50%{transform:translateY(-4px)}}' +
-            '@media(prefers-reduced-motion:reduce){.av{animation:none}}';
+            '@keyframes tip{0%{transform:rotate(0)}30%{transform:rotate(-16deg)}82%{transform:rotate(-12deg)}100%{transform:rotate(0)}}' +
+            '@media(prefers-reduced-motion:reduce){.av,.cup.is-draining{animation:none}.cup-liq{transition:none}}';
           doc.head.appendChild(style);
 
           var top = doc.createElement('div');
           top.className = 'top';
           var av = doc.createElement('div');
           av.className = 'av';
+          var cup = doc.createElement('div');
+          cup.className = 'cup';
+          cup.setAttribute('aria-hidden', 'true');
+          var cupIn = doc.createElement('div');
+          cupIn.className = 'cup-in';
+          var cupLiq = doc.createElement('div');
+          cupLiq.className = 'cup-liq';
+          cupIn.appendChild(cupLiq);
+          var cupSvg = doc.createElementNS('http://www.w3.org/2000/svg', 'svg');
+          cupSvg.setAttribute('viewBox', '0 0 28 32');
+          var p1 = doc.createElementNS('http://www.w3.org/2000/svg', 'path');
+          p1.setAttribute('d', 'M4.5 5.5 L7.4 27.2 Q7.7 28.5 9.1 28.5 L18.9 28.5 Q20.3 28.5 20.6 27.2 L23.5 5.5');
+          var p2 = doc.createElementNS('http://www.w3.org/2000/svg', 'path');
+          p2.setAttribute('d', 'M3.6 5.5 L24.4 5.5');
+          cupSvg.appendChild(p1);
+          cupSvg.appendChild(p2);
+          cup.appendChild(cupIn);
+          cup.appendChild(cupSvg);
+
           var meta = doc.createElement('div');
           meta.className = 'meta';
           var statusEl = doc.createElement('div');
@@ -2729,6 +3271,7 @@
           meta.appendChild(headEl);
           meta.appendChild(subEl);
           top.appendChild(av);
+          top.appendChild(cup);
           top.appendChild(meta);
 
           var acts = doc.createElement('div');
@@ -2772,6 +3315,7 @@
 
           pipEls = {
             avatar: av,
+            cup: cup,
             status: statusEl,
             headline: headEl,
             sub: subEl,
@@ -2810,7 +3354,9 @@
           state.dayKey = current;
           state.breaksToday = 0;
           state.waterToday = 0;
+          state.waterLog = [];
           persistState();
+          renderStaticStats();
         }
       }
 
@@ -2821,10 +3367,12 @@
           hideWaterCard();
           queuedWater = true;
         }
+        activeWaterLog = false;
         if (bubbleTimer) clearTimeout(bubbleTimer);
         activeBreak = true;
         activeBreakRemainingMs = state.breakDurationSec * 1000;
 
+        clearBubbleReminderChrome();
         els.speechBubble.classList.remove('is-visible');
         els.speechRingWrap.classList.remove('hidden');
         els.speechRingCount.textContent = String(state.breakDurationSec);
@@ -2857,8 +3405,10 @@
         activeBreakRemainingMs = 0;
         closeActiveNotification();
         clearBubbleReminderChrome();
+        var newlyHitGoal = false;
         if (counted) {
           state.breaksToday += 1;
+          newlyHitGoal = syncTodayGoalCompletion();
         }
         state.breakDeadline = Date.now() + state.breakIntervalMin * 60000;
         persistState();
@@ -2866,7 +3416,12 @@
         updateDocumentTitle(Date.now());
         syncPipWindow(Date.now());
         playWave(false);
-        showBubble(counted ? 'Nice eye break! Back to focus.' : 'Break skipped.');
+        if (newlyHitGoal) {
+          var s = computeStreakStats();
+          showBubble('Goals met! ' + s.current + '-day streak.');
+        } else {
+          showBubble(counted ? 'Nice eye break! Back to focus.' : 'Break skipped.');
+        }
         if (queuedWater) {
           queuedWater = false;
           setTimeout(function () {
@@ -2881,13 +3436,16 @@
           queuedWater = true;
           return;
         }
-        if (activeWater) return;
+        if (activeWater || waterDraining) return;
+        activeWaterLog = false;
         if (bubbleTimer) clearTimeout(bubbleTimer);
         activeWater = true;
         activeWaterRemainingMs = WATER_AUTO_MS;
 
+        clearBubbleReminderChrome();
         els.speechBubble.classList.remove('is-visible');
-        els.speechRingWrap.classList.add('hidden');
+        els.speechCupWrap.classList.remove('hidden');
+        setCupLevel(els.speechCupWrap, 1);
         els.speechText.textContent = 'Drink water';
         els.speechSub.textContent = state.pinReminders
           ? 'Click when finished'
@@ -2909,25 +3467,166 @@
       }
 
       function hideWaterCard() {
+        if (waterDrainTimer) {
+          clearTimeout(waterDrainTimer);
+          waterDrainTimer = null;
+        }
+        waterDraining = false;
         activeWater = false;
         activeWaterRemainingMs = 0;
+        els.dockWaterCup.classList.remove('is-draining');
         closeActiveNotification();
         clearBubbleReminderChrome();
         updateDocumentTitle(Date.now());
         syncPipWindow(Date.now());
       }
 
+      function renderWaterLogList() {
+        els.speechLog.textContent = '';
+        var entries = state.waterLog.slice(-50).reverse();
+        var untimedCount = Math.max(0, state.waterToday - state.waterLog.length);
+        if (entries.length === 0 && untimedCount === 0) {
+          var empty = document.createElement('p');
+          empty.className = 'speech-log-empty';
+          empty.textContent = 'No water logged yet today.';
+          els.speechLog.appendChild(empty);
+          return;
+        }
+        entries.forEach(function (ts, idx) {
+          var row = document.createElement('div');
+          row.className = 'speech-log-item';
+          var num = document.createElement('span');
+          num.className = 'speech-log-num';
+          num.textContent = 'Glass #' + (state.waterToday - idx);
+          var time = document.createElement('span');
+          time.className = 'speech-log-time';
+          time.textContent = formatLogTime(ts);
+          row.appendChild(num);
+          row.appendChild(time);
+          els.speechLog.appendChild(row);
+        });
+        if (untimedCount > 0) {
+          var note = document.createElement('p');
+          note.className = 'speech-log-empty';
+          note.textContent = '+' + untimedCount + ' earlier today (time not recorded)';
+          els.speechLog.appendChild(note);
+        }
+      }
+
+      function openWaterLogBubble() {
+        if (activeBreak || activeWater || waterDraining) return;
+        if (activeWaterLog) {
+          closeWaterLogBubble();
+          return;
+        }
+        if (bubbleTimer) clearTimeout(bubbleTimer);
+        activeWaterLog = true;
+
+        var now = Date.now();
+        var waterRem = Math.max(0, state.waterDeadline - now);
+        var pct = Math.round(Math.max(0, Math.min(1, waterRem / (state.waterIntervalMin * 60000))) * 100);
+
+        clearBubbleReminderChrome();
+        els.speechBubble.classList.remove('is-visible');
+        els.speechCupWrap.classList.remove('hidden');
+        setCupLevel(els.speechCupWrap, pct / 100);
+        els.speechCloseBtn.classList.remove('hidden');
+        els.speechText.textContent = 'Water log';
+        els.speechSub.textContent = state.waterToday + (state.waterToday === 1 ? ' glass' : ' glasses') + ' today \u00b7 Cup ' + pct + '%';
+        els.speechSub.classList.remove('hidden');
+        renderWaterLogList();
+        els.speechLog.classList.remove('hidden');
+        els.speechPrimaryBtn.textContent = 'Log glass';
+        if (state.waterLog.length > 0) {
+          els.speechSecondaryBtn.textContent = 'Undo';
+          els.speechSecondaryBtn.classList.remove('hidden');
+        } else {
+          els.speechSecondaryBtn.classList.add('hidden');
+        }
+        els.speechActions.classList.remove('hidden');
+        els.dockCupBtn.classList.add('is-active');
+        els.dockCupBtn.setAttribute('aria-expanded', 'true');
+        void els.speechBubble.offsetWidth;
+        els.speechBubble.classList.add('is-reminder');
+      }
+
+      function closeWaterLogBubble() {
+        if (!activeWaterLog) return;
+        activeWaterLog = false;
+        clearBubbleReminderChrome();
+      }
+
+      // Play smooth drain-to-empty transition, then append timestamp and refill cup
       function handleDrinkWater() {
-        hideWaterCard();
-        state.waterToday += 1;
-        state.waterDeadline = Date.now() + state.waterIntervalMin * 60000;
+        if (waterDraining) return;
+        waterDraining = true;
+        activeWaterLog = false;
+        if (bubbleTimer) clearTimeout(bubbleTimer);
+
+        els.speechCupWrap.classList.remove('hidden', 'is-refilling');
+        els.speechCupWrap.classList.add('is-draining');
+        setCupLevel(els.speechCupWrap, 0);
+        els.dockWaterCup.classList.remove('is-refilling');
+        els.dockWaterCup.classList.add('is-draining');
+        setCupLevel(els.dockWaterCup, 0);
+        els.speechSub.textContent = 'Draining & logging...';
+        els.speechPrimaryBtn.disabled = true;
+        els.speechSecondaryBtn.disabled = true;
+        els.speechLog.classList.add('hidden');
+        syncPipWindow(Date.now());
+
+        waterDrainTimer = setTimeout(function () {
+          waterDrainTimer = null;
+          waterDraining = false;
+          hideWaterCard();
+          var ts = Date.now();
+          state.waterLog.push(ts);
+          if (state.waterLog.length > 200) {
+            state.waterLog = state.waterLog.slice(-200);
+          }
+          state.waterToday = Math.max(state.waterToday + 1, state.waterLog.length);
+          var newlyHitGoal = syncTodayGoalCompletion();
+          state.waterDeadline = ts + state.waterIntervalMin * 60000;
+          persistState();
+          renderStaticStats();
+
+          els.dockWaterCup.classList.add('is-refilling');
+          setCupLevel(els.dockWaterCup, 1);
+          setTimeout(function () {
+            els.dockWaterCup.classList.remove('is-refilling');
+          }, 560);
+
+          playWave(false);
+          if (newlyHitGoal) {
+            var s = computeStreakStats();
+            showBubble('Goals met! ' + s.current + '-day streak.');
+          } else {
+            showBubble('Cheers! Logged glass #' + state.waterToday + '.');
+          }
+        }, DRAIN_MS);
+      }
+
+      function handleUndoWater() {
+        if (waterDraining || state.waterLog.length === 0) return;
+        state.waterLog.pop();
+        state.waterToday = Math.max(0, state.waterToday - 1);
+        syncTodayGoalCompletion();
         persistState();
         renderStaticStats();
-        playWave(false);
-        showBubble('Cheers! Logged a glass of water.');
+        if (activeWaterLog) {
+          var now = Date.now();
+          var waterRem = Math.max(0, state.waterDeadline - now);
+          var pct = Math.round(Math.max(0, Math.min(1, waterRem / (state.waterIntervalMin * 60000))) * 100);
+          els.speechSub.textContent = state.waterToday + (state.waterToday === 1 ? ' glass' : ' glasses') + ' today \u00b7 Cup ' + pct + '%';
+          renderWaterLogList();
+          if (state.waterLog.length === 0) {
+            els.speechSecondaryBtn.classList.add('hidden');
+          }
+        }
       }
 
       function handleSnoozeWater() {
+        if (waterDraining) return;
         hideWaterCard();
         state.waterDeadline = Date.now() + SNOOZE_MS;
         persistState();
@@ -2936,6 +3635,7 @@
       }
 
       function handleDismissWater() {
+        if (waterDraining) return;
         hideWaterCard();
         state.waterDeadline = Date.now() + state.waterIntervalMin * 60000;
         persistState();
@@ -2945,9 +3645,22 @@
       function renderStaticStats() {
         els.breaksTodayVal.textContent = String(state.breaksToday);
         els.waterTodayVal.textContent = String(state.waterToday);
+        els.breakGoalHint.textContent = '/' + state.dailyBreakGoal;
+        els.waterGoalHint.textContent = '/' + state.dailyWaterGoal;
+        els.dockCupCount.textContent = String(state.waterToday);
         els.breakMeta.textContent =
           'Every ' + state.breakIntervalMin + ' min \u00b7 ' + state.breakDurationSec + ' s rest';
         els.waterMeta.textContent = 'Every ' + state.waterIntervalMin + ' min';
+
+        var streak = computeStreakStats();
+        els.streakBadgeCount.textContent = streak.current + 'd';
+        els.streakBadgeBtn.classList.toggle('is-active', streak.current > 0 && !streak.doneToday);
+        els.streakBadgeBtn.classList.toggle('is-complete', streak.doneToday);
+        var label = 'Daily goal streak: ' + streak.current + (streak.current === 1 ? ' day' : ' days') +
+          '. Today: ' + state.breaksToday + '/' + state.dailyBreakGoal + ' breaks, ' +
+          state.waterToday + '/' + state.dailyWaterGoal + ' water glasses.';
+        els.streakBadgeBtn.setAttribute('aria-label', label);
+        els.streakBadgeBtn.title = label;
       }
 
       // Single timestamp-based scheduler tick (Date.now() deadlines, safe across tab sleep)
@@ -2958,27 +3671,30 @@
         lastTickMs = now;
         var canSeeReminder = isReminderVisibleToUser();
 
-        // Update active eye-break speech bubble countdown (paused while hidden/pinned)
+        // Update active eye-break speech bubble countdown (always waits for user to click Done before resuming next countdown)
         if (activeBreak) {
-          if (canSeeReminder && !state.pinReminders) {
+          if (canSeeReminder && !state.pinReminders && activeBreakRemainingMs > 0) {
             activeBreakRemainingMs = Math.max(0, activeBreakRemainingMs - deltaMs);
           }
-          if (activeBreakRemainingMs <= 0 && !state.pinReminders) {
-            finishBreakOverlay(true);
+          var totalMs = state.breakDurationSec * 1000;
+          var ratio = Math.max(0, Math.min(1, activeBreakRemainingMs / totalMs));
+          var secsLeft = Math.ceil(activeBreakRemainingMs / 1000);
+          var restDone = !state.pinReminders && activeBreakRemainingMs <= 0;
+          els.speechRingCount.textContent = restDone ? '\u2713' : String(secsLeft);
+          els.speechRingFg.style.strokeDashoffset = String(SPEECH_RING_CIRC * (1 - ratio));
+          if (restDone) {
+            els.speechText.textContent = 'Break complete';
+            els.speechSub.textContent = 'Click Done to start next timer';
           } else {
-            var totalMs = state.breakDurationSec * 1000;
-            var ratio = Math.max(0, Math.min(1, activeBreakRemainingMs / totalMs));
-            var secsLeft = Math.ceil(activeBreakRemainingMs / 1000);
-            els.speechRingCount.textContent = String(secsLeft);
-            els.speechRingFg.style.strokeDashoffset = String(SPEECH_RING_CIRC * (1 - ratio));
+            els.speechText.textContent = 'Look 20 ft away';
             els.speechSub.textContent = state.pinReminders
               ? 'Click Done when ready'
               : (canSeeReminder ? secsLeft + ' s eye break' : 'Waiting until you return');
           }
         }
 
-        // Update active water speech bubble countdown (paused while hidden/pinned)
-        if (activeWater) {
+        // Update active water speech bubble countdown & draining water cup (paused while hidden/pinned)
+        if (activeWater && !waterDraining) {
           if (canSeeReminder && !state.pinReminders) {
             activeWaterRemainingMs = Math.max(0, activeWaterRemainingMs - deltaMs);
           }
@@ -2996,26 +3712,42 @@
               ? 1
               : Math.max(0, Math.min(1, activeWaterRemainingMs / WATER_AUTO_MS));
             els.speechProgressFill.style.transform = 'scaleX(' + wRatio.toFixed(4) + ')';
+            setCupLevel(els.speechCupWrap, wRatio);
           }
         }
 
         // Check deadlines when not already speaking a reminder
         if (!activeBreak && now >= state.breakDeadline) {
           startBreakOverlay();
-        } else if (!activeBreak && !activeWater && now >= state.waterDeadline) {
+        } else if (!activeBreak && !activeWater && !waterDraining && now >= state.waterDeadline) {
           startWaterCard();
         }
 
-        // Render main countdown cards
+        // Render main countdown cards & live emptying dock cup
         var breakRem = activeBreak ? 0 : Math.max(0, state.breakDeadline - now);
         var waterRem = activeWater ? 0 : Math.max(0, state.waterDeadline - now);
         els.breakCountdown.textContent = formatClock(breakRem);
         els.waterCountdown.textContent = formatClock(waterRem);
+        els.breakMeta.textContent = activeBreak
+          ? 'Waiting for Done'
+          : ('Every ' + state.breakIntervalMin + ' min \u00b7 ' + state.breakDurationSec + ' s rest');
 
         var breakProgress = Math.max(0, Math.min(1, breakRem / (state.breakIntervalMin * 60000)));
         var waterProgress = Math.max(0, Math.min(1, waterRem / (state.waterIntervalMin * 60000)));
         els.breakMiniRing.style.strokeDashoffset = String(MINI_CIRC * (1 - breakProgress));
         els.waterMiniRing.style.strokeDashoffset = String(MINI_CIRC * (1 - waterProgress));
+
+        if (!waterDraining) {
+          var dockLevel = activeWater
+            ? (state.pinReminders ? 1 : Math.max(0, Math.min(1, activeWaterRemainingMs / WATER_AUTO_MS)))
+            : waterProgress;
+          setCupLevel(els.dockWaterCup, dockLevel);
+          if (activeWaterLog) {
+            setCupLevel(els.speechCupWrap, waterProgress);
+            var pctLive = Math.round(waterProgress * 100);
+            els.speechSub.textContent = state.waterToday + (state.waterToday === 1 ? ' glass' : ' glasses') + ' today \u00b7 Cup ' + pctLive + '%';
+          }
+        }
 
         updateDocumentTitle(now);
         syncPipWindow(now);
@@ -3027,6 +3759,8 @@
         els.breakIntervalInput.value = String(state.breakIntervalMin);
         els.breakDurationInput.value = String(state.breakDurationSec);
         els.waterIntervalInput.value = String(state.waterIntervalMin);
+        els.dailyBreakGoalInput.value = String(state.dailyBreakGoal);
+        els.dailyWaterGoalInput.value = String(state.dailyWaterGoal);
         els.soundToggle.checked = state.soundEnabled;
         els.notifToggle.checked = state.notifEnabled &&
           typeof Notification !== 'undefined' &&
@@ -3054,6 +3788,19 @@
 
       // Event wiring
       els.openSettingsBtn.addEventListener('click', openSettings);
+      els.streakBadgeBtn.addEventListener('click', function () {
+        var streak = computeStreakStats();
+        playWave(false);
+        if (streak.doneToday) {
+          showBubble(streak.current + 'd streak! Best: ' + streak.best + 'd.');
+        } else {
+          showBubble(
+            streak.current + 'd streak \u00b7 Today ' +
+            state.breaksToday + '/' + state.dailyBreakGoal + ' breaks, ' +
+            state.waterToday + '/' + state.dailyWaterGoal + ' water.'
+          );
+        }
+      });
       els.closeSettingsBtn.addEventListener('click', closeSettings);
       els.cancelSettingsBtn.addEventListener('click', closeSettings);
       els.settingsSheet.addEventListener('click', function (e) {
@@ -3065,6 +3812,8 @@
         var newBreakMin = clamp(els.breakIntervalInput.value, 1, 60, state.breakIntervalMin);
         var newBreakSec = clamp(els.breakDurationInput.value, 5, 60, state.breakDurationSec);
         var newWaterMin = clamp(els.waterIntervalInput.value, 5, 240, state.waterIntervalMin);
+        var newBreakGoal = clamp(els.dailyBreakGoalInput.value, 1, 60, state.dailyBreakGoal);
+        var newWaterGoal = clamp(els.dailyWaterGoalInput.value, 1, 30, state.dailyWaterGoal);
         var now = Date.now();
 
         if (newBreakMin !== state.breakIntervalMin) {
@@ -3076,6 +3825,9 @@
           state.waterIntervalMin = newWaterMin;
           state.waterDeadline = now + newWaterMin * 60000;
         }
+        state.dailyBreakGoal = newBreakGoal;
+        state.dailyWaterGoal = newWaterGoal;
+        syncTodayGoalCompletion();
 
         state.soundEnabled = Boolean(els.soundToggle.checked);
         state.notifEnabled = Boolean(els.notifToggle.checked) &&
@@ -3231,15 +3983,19 @@
       els.speechPrimaryBtn.addEventListener('click', function () {
         if (activeBreak) {
           finishBreakOverlay(true);
-        } else if (activeWater) {
+        } else if (activeWater || activeWaterLog) {
           handleDrinkWater();
         }
       });
       els.speechSecondaryBtn.addEventListener('click', function () {
         if (activeWater) {
           handleSnoozeWater();
+        } else if (activeWaterLog) {
+          handleUndoWater();
         }
       });
+      els.speechCloseBtn.addEventListener('click', closeWaterLogBubble);
+      els.dockCupBtn.addEventListener('click', openWaterLogBubble);
 
       // Avatar greeting triggers
       function triggerGreeting() {
@@ -3265,11 +4021,17 @@
         els.macMenuClock.textContent = d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
       }
 
+      var macPeekDrainTimer = null;
+
       function playMacPeek(mode) {
         macPreviewMode = mode;
         if (macPeekTimerHandle) {
           clearInterval(macPeekTimerHandle);
           macPeekTimerHandle = null;
+        }
+        if (macPeekDrainTimer) {
+          clearTimeout(macPeekDrainTimer);
+          macPeekDrainTimer = null;
         }
         if (macBobTimer) {
           clearTimeout(macBobTimer);
@@ -3277,11 +4039,13 @@
         }
         els.macModeBreakBtn.classList.toggle('is-active', mode === 'break');
         els.macModeWaterBtn.classList.toggle('is-active', mode === 'water');
+        els.macPeekCup.classList.remove('is-draining');
 
         if (mode === 'break') {
           macPeekCountdown = state.breakDurationSec;
           els.macPeekKicker.textContent = 'Eye break';
           els.macPeekTimer.textContent = macPeekCountdown + 's';
+          els.macPeekCup.classList.add('hidden');
           els.macPeekTitle.textContent = 'Look 20 feet away for ' + state.breakDurationSec + ' seconds.';
           els.macPeekPrimaryBtn.textContent = 'Done';
           els.macPeekSecondaryBtn.classList.add('hidden');
@@ -3298,6 +4062,8 @@
           macPeekCountdown = 15;
           els.macPeekKicker.textContent = 'Hydration';
           els.macPeekTimer.textContent = '15s';
+          els.macPeekCup.classList.remove('hidden');
+          setCupLevel(els.macPeekCup, 1);
           els.macPeekTitle.textContent = 'Drink water';
           els.macPeekPrimaryBtn.textContent = 'Drink water';
           els.macPeekSecondaryBtn.classList.remove('hidden');
@@ -3305,6 +4071,7 @@
             if (macPeekCountdown > 0) {
               macPeekCountdown -= 1;
               els.macPeekTimer.textContent = macPeekCountdown + 's';
+              setCupLevel(els.macPeekCup, macPeekCountdown / 15);
             } else {
               clearInterval(macPeekTimerHandle);
               macPeekTimerHandle = null;
@@ -3335,10 +4102,15 @@
           clearInterval(macPeekTimerHandle);
           macPeekTimerHandle = null;
         }
+        if (macPeekDrainTimer) {
+          clearTimeout(macPeekDrainTimer);
+          macPeekDrainTimer = null;
+        }
         if (macBobTimer) {
           clearTimeout(macBobTimer);
           macBobTimer = null;
         }
+        els.macPeekCup.classList.remove('is-draining');
         els.macPreviewOverlay.classList.add('hidden');
         els.macPreviewBtn.focus();
       }
@@ -3349,11 +4121,22 @@
       els.macModeBreakBtn.addEventListener('click', function () { playMacPeek('break'); });
       els.macModeWaterBtn.addEventListener('click', function () { playMacPeek('water'); });
       els.macReplayBtn.addEventListener('click', function () { playMacPeek(macPreviewMode); });
-      els.macPeekPrimaryBtn.addEventListener('click', closeMacPreview);
+      els.macPeekPrimaryBtn.addEventListener('click', function () {
+        if (macPreviewMode === 'water' && !macPeekDrainTimer) {
+          els.macPeekCup.classList.add('is-draining');
+          setCupLevel(els.macPeekCup, 0);
+          macPeekDrainTimer = setTimeout(function () {
+            macPeekDrainTimer = null;
+            closeMacPreview();
+          }, DRAIN_MS);
+          return;
+        }
+        closeMacPreview();
+      });
       els.macPeekSecondaryBtn.addEventListener('click', closeMacPreview);
 
       // Pin to macOS menu bar sheet (honest setup + real file downloads & copy command)
-      var MENU_BAR_SWIFT_SOURCE = "import AppKit\nimport SwiftUI\n\n// MARK: - Settings & Persistence\n\nfinal class PauseStore: ObservableObject {\n    @Published var breakIntervalMin: Int {\n        didSet { UserDefaults.standard.set(breakIntervalMin, forKey: \"breakIntervalMin\") }\n    }\n    @Published var breakDurationSec: Int {\n        didSet { UserDefaults.standard.set(breakDurationSec, forKey: \"breakDurationSec\") }\n    }\n    @Published var waterIntervalMin: Int {\n        didSet { UserDefaults.standard.set(waterIntervalMin, forKey: \"waterIntervalMin\") }\n    }\n    @Published var breakDeadline: Date\n    @Published var waterDeadline: Date\n    @Published var breaksToday: Int\n    @Published var waterToday: Int\n    @Published var activeMode: ReminderMode? = nil\n    @Published var remainingOverlaySec: Int = 0\n    @Published var message: String = \"\"\n    @Published var pinUntilDone: Bool {\n        didSet { UserDefaults.standard.set(pinUntilDone, forKey: \"pinUntilDone\") }\n    }\n\n    enum ReminderMode {\n        case eyeBreak\n        case water\n    }\n\n    private var dayKey: String\n\n    init() {\n        let ud = UserDefaults.standard\n        let bi = ud.integer(forKey: \"breakIntervalMin\")\n        let bd = ud.integer(forKey: \"breakDurationSec\")\n        let wi = ud.integer(forKey: \"waterIntervalMin\")\n        let bVal = (1...60).contains(bi) ? bi : 20\n        let dVal = (5...60).contains(bd) ? bd : 20\n        let wVal = (5...240).contains(wi) ? wi : 60\n        let today = Self.makeDayKey()\n        let savedDay = ud.string(forKey: \"dayKey\") ?? today\n        let sameDay = savedDay == today\n\n        self.breakIntervalMin = bVal\n        self.breakDurationSec = dVal\n        self.waterIntervalMin = wVal\n        self.pinUntilDone = ud.bool(forKey: \"pinUntilDone\")\n        self.dayKey = today\n        self.breaksToday = sameDay ? ud.integer(forKey: \"breaksToday\") : 0\n        self.waterToday = sameDay ? ud.integer(forKey: \"waterToday\") : 0\n\n        let now = Date()\n        self.breakDeadline = now.addingTimeInterval(Double(bVal * 60))\n        self.waterDeadline = now.addingTimeInterval(Double(wVal * 60))\n    }\n\n    func saveCounts() {\n        let ud = UserDefaults.standard\n        ud.set(dayKey, forKey: \"dayKey\")\n        ud.set(breaksToday, forKey: \"breaksToday\")\n        ud.set(waterToday, forKey: \"waterToday\")\n    }\n\n    func checkDayRollover() {\n        let today = Self.makeDayKey()\n        if dayKey != today {\n            dayKey = today\n            breaksToday = 0\n            waterToday = 0\n            saveCounts()\n        }\n    }\n\n    static func makeDayKey() -> String {\n        let f = DateFormatter()\n        f.dateFormat = \"yyyy-MM-dd\"\n        return f.string(from: Date())\n    }\n}\n\n// MARK: - Non-activating Floating Avatar Panel (zero dimming, all Spaces)\n\nfinal class PeekPanel: NSPanel {\n    init(contentRect: NSRect) {\n        super.init(\n            contentRect: contentRect,\n            styleMask: [.borderless, .nonactivatingPanel],\n            backing: .buffered,\n            defer: false\n        )\n        isFloatingPanel = true\n        level = .floating\n        backgroundColor = .clear\n        isOpaque = false\n        hasShadow = false\n        ignoresMouseEvents = false\n        collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary]\n        isReleasedWhenClosed = false\n    }\n\n    override var canBecomeKey: Bool { false }\n    override var canBecomeMain: Bool { false }\n}\n\n// MARK: - Avatar-only SwiftUI View (no background screen or overlay)\n\nstruct AvatarPeekView: View {\n    @ObservedObject var store: PauseStore\n    let avatarImage: NSImage?\n    let onDoneBreak: () -> Void\n    let onDrinkWater: () -> Void\n    let onSnoozeWater: () -> Void\n\n    @State private var appeared = false\n\n    var body: some View {\n        HStack(alignment: .bottom, spacing: 8) {\n            Spacer(minLength: 0)\n\n            // Speech bubble (sole message surface)\n            VStack(alignment: .leading, spacing: 8) {\n                HStack(spacing: 8) {\n                    if store.activeMode == .eyeBreak && !store.pinUntilDone {\n                        Text(\"\\(store.remainingOverlaySec)s\")\n                            .font(.system(size: 12, weight: .bold, design: .rounded))\n                            .monospacedDigit()\n                            .padding(.horizontal, 7)\n                            .padding(.vertical, 3)\n                            .background(Color.accentColor.opacity(0.14))\n                            .clipShape(Capsule())\n                    }\n                    Text(store.message)\n                        .font(.system(size: 13, weight: .semibold))\n                        .foregroundColor(.primary)\n                        .fixedSize(horizontal: false, vertical: true)\n                }\n\n                HStack(spacing: 6) {\n                    if store.activeMode == .eyeBreak {\n                        Button(\"Done\", action: onDoneBreak)\n                            .buttonStyle(.borderedProminent)\n                            .controlSize(.small)\n                    } else if store.activeMode == .water {\n                        Button(\"Drink\", action: onDrinkWater)\n                            .buttonStyle(.borderedProminent)\n                            .controlSize(.small)\n                        Button(\"Snooze 10m\", action: onSnoozeWater)\n                            .buttonStyle(.bordered)\n                            .controlSize(.small)\n                    }\n                }\n            }\n            .padding(.horizontal, 12)\n            .padding(.vertical, 10)\n            .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 14, style: .continuous))\n            .overlay(\n                RoundedRectangle(cornerRadius: 14, style: .continuous)\n                    .stroke(Color.primary.opacity(0.08), lineWidth: 1)\n            )\n            .shadow(color: .black.opacity(0.18), radius: 12, x: 0, y: 6)\n            .padding(.bottom, 54)\n            .opacity(appeared ? 1 : 0)\n            .offset(x: appeared ? 0 : 18)\n\n            // Miniature cutout avatar peeking from the right screen edge\n            Group {\n                if let img = avatarImage {\n                    Image(nsImage: img)\n                        .resizable()\n                        .scaledToFit()\n                        .frame(width: 148, height: 170)\n                } else {\n                    Image(systemName: \"figure.wave.circle.fill\")\n                        .resizable()\n                        .scaledToFit()\n                        .frame(width: 96, height: 96)\n                        .foregroundColor(.accentColor)\n                }\n            }\n            .shadow(color: .black.opacity(0.28), radius: 14, x: 0, y: 8)\n            .offset(x: appeared ? 10 : 120)\n        }\n        .padding(.trailing, 0)\n        .frame(width: 390, height: 196, alignment: .bottomTrailing)\n        .onAppear {\n            withAnimation(.spring(response: 0.45, dampingFraction: 0.72)) {\n                appeared = true\n            }\n        }\n    }\n}\n\n// MARK: - Menu Bar App Delegate\n\nfinal class AppDelegate: NSObject, NSApplicationDelegate {\n    private var statusItem: NSStatusItem!\n    private let store = PauseStore()\n    private var panel: PeekPanel?\n    private var timer: Timer?\n    private var avatarImage: NSImage?\n    private var queuedWater = false\n\n    private let menuBreakItem = NSMenuItem(title: \"Next eye break: --:--\", action: nil, keyEquivalent: \"\")\n    private let menuWaterItem = NSMenuItem(title: \"Next water: --:--\", action: nil, keyEquivalent: \"\")\n    private let menuStatsItem = NSMenuItem(title: \"Today: 0 breaks · 0 water\", action: nil, keyEquivalent: \"\")\n    private let menuPinItem = NSMenuItem(title: \"Keep until I click Done\", action: #selector(togglePin), keyEquivalent: \"\")\n\n    func applicationDidFinishLaunching(_ notification: Notification) {\n        NSApp.setActivationPolicy(.accessory) // Menu bar only, no Dock icon\n        avatarImage = loadAvatarImage()\n        setupStatusBar()\n\n        timer = Timer.scheduledTimer(withTimeInterval: 0.5, repeats: true) { [weak self] _ in\n            self?.tick()\n        }\n        if let t = timer {\n            RunLoop.main.add(t, forMode: .common)\n        }\n        tick()\n    }\n\n    private func loadAvatarImage() -> NSImage? {\n        let exeDir = URL(fileURLWithPath: CommandLine.arguments[0]).deletingLastPathComponent()\n        let cwd = URL(fileURLWithPath: FileManager.default.currentDirectoryPath)\n        var dirs: [URL] = []\n        if let resURL = Bundle.main.resourceURL {\n            dirs.append(resURL)\n        }\n        dirs.append(exeDir)\n        dirs.append(cwd)\n        let names = [\"avatar.png\", \"avatar.webp\"]\n        for dir in dirs {\n            for name in names {\n                let url = dir.appendingPathComponent(name)\n                if let img = NSImage(contentsOf: url) {\n                    return img\n                }\n            }\n        }\n        return nil\n    }\n\n    private func setupStatusBar() {\n        statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)\n        if let button = statusItem.button {\n            button.image = NSImage(systemSymbolName: \"eye\", accessibilityDescription: \"Pause\")\n            button.imagePosition = .imageLeading\n            button.title = \"\"\n        }\n\n        let menu = NSMenu()\n        menuBreakItem.isEnabled = false\n        menuWaterItem.isEnabled = false\n        menuStatsItem.isEnabled = false\n        menu.addItem(menuBreakItem)\n        menu.addItem(menuWaterItem)\n        menu.addItem(menuStatsItem)\n        menu.addItem(.separator())\n\n        menu.addItem(withTitle: \"Take break now\", action: #selector(breakNow), keyEquivalent: \"b\")\n        menu.addItem(withTitle: \"Water now\", action: #selector(waterNow), keyEquivalent: \"w\")\n        menu.addItem(withTitle: \"Skip next\", action: #selector(skipNext), keyEquivalent: \"s\")\n        menu.addItem(withTitle: \"Reset timers\", action: #selector(resetTimers), keyEquivalent: \"r\")\n        menu.addItem(.separator())\n\n        menuPinItem.state = store.pinUntilDone ? .on : .off\n        menu.addItem(menuPinItem)\n        menu.addItem(.separator())\n        menu.addItem(withTitle: \"Quit Pause\", action: #selector(quitApp), keyEquivalent: \"q\")\n\n        for item in menu.items where item.action != nil {\n            item.target = self\n        }\n        statusItem.menu = menu\n    }\n\n    private func formatClock(_ seconds: TimeInterval) -> String {\n        let s = max(0, Int(ceil(seconds)))\n        return String(format: \"%02d:%02d\", s / 60, s % 60)\n    }\n\n    private func tick() {\n        store.checkDayRollover()\n        let now = Date()\n\n        // Update active reminder countdown (never blocks or dims screen)\n        if let mode = store.activeMode {\n            if !store.pinUntilDone {\n                if store.remainingOverlaySec > 0 {\n                    // Decrement roughly once per second via timestamp comparison\n                    if let target = activeEndTime {\n                        let left = max(0, Int(ceil(target.timeIntervalSince(now))))\n                        store.remainingOverlaySec = left\n                        if left == 0 {\n                            if mode == .eyeBreak {\n                                finishBreak(counted: true)\n                            } else {\n                                dismissWater(logged: false, snooze: false)\n                            }\n                        }\n                    }\n                }\n            }\n        } else {\n            if now >= store.breakDeadline {\n                showBreakPeek()\n            } else if now >= store.waterDeadline {\n                showWaterPeek()\n            }\n        }\n\n        let bRem = max(0, store.breakDeadline.timeIntervalSince(now))\n        let wRem = max(0, store.waterDeadline.timeIntervalSince(now))\n        menuBreakItem.title = \"Next eye break: \\(formatClock(bRem))\"\n        menuWaterItem.title = \"Next water: \\(formatClock(wRem))\"\n        menuStatsItem.title = \"Today: \\(store.breaksToday) breaks · \\(store.waterToday) water\"\n\n        if let button = statusItem.button {\n            button.title = store.activeMode == nil ? \" \\(formatClock(min(bRem, wRem)))\" : \" •\"\n        }\n    }\n\n    private var activeEndTime: Date? = nil\n\n    private func showPanel() {\n        guard let screen = NSScreen.main ?? NSScreen.screens.first else { return }\n        let width: CGFloat = 390\n        let height: CGFloat = 196\n        let originX = screen.visibleFrame.maxX - width\n        let originY = screen.visibleFrame.minY + 18\n        let rect = NSRect(x: originX, y: originY, width: width, height: height)\n\n        if panel == nil {\n            panel = PeekPanel(contentRect: rect)\n        } else {\n            panel?.setFrame(rect, display: true)\n        }\n\n        let view = AvatarPeekView(\n            store: store,\n            avatarImage: avatarImage,\n            onDoneBreak: { [weak self] in self?.finishBreak(counted: true) },\n            onDrinkWater: { [weak self] in self?.dismissWater(logged: true, snooze: false) },\n            onSnoozeWater: { [weak self] in self?.dismissWater(logged: false, snooze: true) }\n        )\n        panel?.contentView = NSHostingView(rootView: view)\n        panel?.orderFrontRegardless()\n    }\n\n    private func hidePanel() {\n        panel?.orderOut(nil)\n        activeEndTime = nil\n    }\n\n    private func showBreakPeek() {\n        if store.activeMode == .water {\n            queuedWater = true\n        }\n        store.activeMode = .eyeBreak\n        store.remainingOverlaySec = store.breakDurationSec\n        store.message = \"Look 20 ft away\"\n        activeEndTime = store.pinUntilDone ? nil : Date().addingTimeInterval(Double(store.breakDurationSec))\n        showPanel()\n    }\n\n    private func showWaterPeek() {\n        if store.activeMode == .eyeBreak {\n            queuedWater = true\n            return\n        }\n        store.activeMode = .water\n        store.remainingOverlaySec = 15\n        store.message = \"Drink water\"\n        activeEndTime = store.pinUntilDone ? nil : Date().addingTimeInterval(15)\n        showPanel()\n    }\n\n    private func finishBreak(counted: Bool) {\n        if counted {\n            store.breaksToday += 1\n            store.saveCounts()\n        }\n        store.activeMode = nil\n        store.breakDeadline = Date().addingTimeInterval(Double(store.breakIntervalMin * 60))\n        hidePanel()\n        if queuedWater {\n            queuedWater = false\n            DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { [weak self] in\n                self?.showWaterPeek()\n            }\n        }\n    }\n\n    private func dismissWater(logged: Bool, snooze: Bool) {\n        if logged {\n            store.waterToday += 1\n            store.saveCounts()\n        }\n        store.activeMode = nil\n        store.waterDeadline = Date().addingTimeInterval(snooze ? 600 : Double(store.waterIntervalMin * 60))\n        hidePanel()\n    }\n\n    @objc private func breakNow() { showBreakPeek() }\n    @objc private func waterNow() { showWaterPeek() }\n\n    @objc private func skipNext() {\n        if store.breakDeadline <= store.waterDeadline {\n            store.breakDeadline = Date().addingTimeInterval(Double(store.breakIntervalMin * 60))\n        } else {\n            store.waterDeadline = Date().addingTimeInterval(Double(store.waterIntervalMin * 60))\n        }\n        tick()\n    }\n\n    @objc private func resetTimers() {\n        let now = Date()\n        store.breakDeadline = now.addingTimeInterval(Double(store.breakIntervalMin * 60))\n        store.waterDeadline = now.addingTimeInterval(Double(store.waterIntervalMin * 60))\n        store.activeMode = nil\n        queuedWater = false\n        hidePanel()\n        tick()\n    }\n\n    @objc private func togglePin() {\n        store.pinUntilDone.toggle()\n        menuPinItem.state = store.pinUntilDone ? .on : .off\n    }\n\n    @objc private func quitApp() {\n        NSApp.terminate(nil)\n    }\n}\n\nlet app = NSApplication.shared\nlet delegate = AppDelegate()\napp.delegate = delegate\napp.run()\n";
+      var MENU_BAR_SWIFT_SOURCE = "import AppKit\nimport SwiftUI\n\n// MARK: - Settings & Persistence\n\nfinal class PauseStore: ObservableObject {\n    @Published var breakIntervalMin: Int {\n        didSet { UserDefaults.standard.set(breakIntervalMin, forKey: \"breakIntervalMin\") }\n    }\n    @Published var breakDurationSec: Int {\n        didSet { UserDefaults.standard.set(breakDurationSec, forKey: \"breakDurationSec\") }\n    }\n    @Published var waterIntervalMin: Int {\n        didSet { UserDefaults.standard.set(waterIntervalMin, forKey: \"waterIntervalMin\") }\n    }\n    @Published var dailyBreakGoal: Int {\n        didSet { UserDefaults.standard.set(dailyBreakGoal, forKey: \"dailyBreakGoal\") }\n    }\n    @Published var dailyWaterGoal: Int {\n        didSet { UserDefaults.standard.set(dailyWaterGoal, forKey: \"dailyWaterGoal\") }\n    }\n    @Published var breakDeadline: Date\n    @Published var waterDeadline: Date\n    @Published var breaksToday: Int\n    @Published var waterToday: Int\n    @Published var waterLog: [Double]\n    @Published var completedDays: [String]\n    @Published var waterCupLevel: Double = 1.0\n    @Published var waterDraining: Bool = false\n    @Published var activeMode: ReminderMode? = nil\n    @Published var remainingOverlaySec: Int = 0\n    @Published var message: String = \"\"\n    @Published var pinUntilDone: Bool {\n        didSet { UserDefaults.standard.set(pinUntilDone, forKey: \"pinUntilDone\") }\n    }\n\n    enum ReminderMode {\n        case eyeBreak\n        case water\n    }\n\n    private var dayKey: String\n\n    init() {\n        let ud = UserDefaults.standard\n        let bi = ud.integer(forKey: \"breakIntervalMin\")\n        let bd = ud.integer(forKey: \"breakDurationSec\")\n        let wi = ud.integer(forKey: \"waterIntervalMin\")\n        let bg = ud.integer(forKey: \"dailyBreakGoal\")\n        let wg = ud.integer(forKey: \"dailyWaterGoal\")\n        let bVal = (1...60).contains(bi) ? bi : 20\n        let dVal = (5...60).contains(bd) ? bd : 20\n        let wVal = (5...240).contains(wi) ? wi : 60\n        let bgVal = (1...60).contains(bg) ? bg : 8\n        let wgVal = (1...30).contains(wg) ? wg : 8\n        let today = Self.makeDayKey()\n        let savedDay = ud.string(forKey: \"dayKey\") ?? today\n        let sameDay = savedDay == today\n\n        self.breakIntervalMin = bVal\n        self.breakDurationSec = dVal\n        self.waterIntervalMin = wVal\n        self.dailyBreakGoal = bgVal\n        self.dailyWaterGoal = wgVal\n        self.pinUntilDone = ud.bool(forKey: \"pinUntilDone\")\n        self.dayKey = today\n        self.breaksToday = sameDay ? ud.integer(forKey: \"breaksToday\") : 0\n        let savedLog = sameDay ? ((ud.array(forKey: \"waterLog\") as? [Double]) ?? []) : []\n        let filteredLog = Array(savedLog.filter { $0.isFinite && $0 > 0 }.suffix(200))\n        self.waterLog = filteredLog\n        let legacyWater = sameDay ? ud.integer(forKey: \"waterToday\") : 0\n        self.waterToday = sameDay ? max(filteredLog.count, legacyWater) : 0\n        let savedDays = (ud.array(forKey: \"completedDays\") as? [String]) ?? []\n        self.completedDays = Array(Set(savedDays).sorted().suffix(400))\n\n        let now = Date()\n        self.breakDeadline = now.addingTimeInterval(Double(bVal * 60))\n        self.waterDeadline = now.addingTimeInterval(Double(wVal * 60))\n    }\n\n    func saveCounts() {\n        let ud = UserDefaults.standard\n        ud.set(dayKey, forKey: \"dayKey\")\n        ud.set(breaksToday, forKey: \"breaksToday\")\n        ud.set(waterToday, forKey: \"waterToday\")\n        ud.set(Array(waterLog.suffix(200)), forKey: \"waterLog\")\n        ud.set(Array(completedDays.suffix(400)), forKey: \"completedDays\")\n    }\n\n    func syncTodayGoalCompletion() {\n        let today = Self.makeDayKey()\n        let met = breaksToday >= dailyBreakGoal && waterToday >= dailyWaterGoal\n        if met {\n            if !completedDays.contains(today) {\n                completedDays.append(today)\n                completedDays.sort()\n                if completedDays.count > 400 {\n                    completedDays = Array(completedDays.suffix(400))\n                }\n            }\n        } else {\n            completedDays.removeAll { $0 == today }\n        }\n    }\n\n    func currentStreak() -> Int {\n        let set = Set(completedDays)\n        let today = Date()\n        let cal = Calendar.current\n        let todayStr = Self.makeDayKey(for: today)\n        var cursor = set.contains(todayStr) ? today : (cal.date(byAdding: .day, value: -1, to: today) ?? today)\n        var count = 0\n        while set.contains(Self.makeDayKey(for: cursor)) {\n            count += 1\n            guard let prev = cal.date(byAdding: .day, value: -1, to: cursor) else { break }\n            cursor = prev\n        }\n        return count\n    }\n\n    func logWaterDrink(at date: Date = Date()) {\n        waterLog.append(date.timeIntervalSince1970)\n        if waterLog.count > 200 {\n            waterLog = Array(waterLog.suffix(200))\n        }\n        waterToday = max(waterToday + 1, waterLog.count)\n        waterDeadline = date.addingTimeInterval(Double(waterIntervalMin * 60))\n        syncTodayGoalCompletion()\n        saveCounts()\n    }\n\n    func undoLastWater() {\n        guard !waterLog.isEmpty else { return }\n        waterLog.removeLast()\n        waterToday = max(0, waterToday - 1)\n        syncTodayGoalCompletion()\n        saveCounts()\n    }\n\n    func checkDayRollover() {\n        let today = Self.makeDayKey()\n        if dayKey != today {\n            dayKey = today\n            breaksToday = 0\n            waterToday = 0\n            waterLog = []\n            saveCounts()\n        }\n    }\n\n    static func makeDayKey(for date: Date = Date()) -> String {\n        let f = DateFormatter()\n        f.dateFormat = \"yyyy-MM-dd\"\n        return f.string(from: date)\n    }\n}\n\n// MARK: - Non-activating Floating Avatar Panel (zero dimming, all Spaces)\n\nfinal class PeekPanel: NSPanel {\n    init(contentRect: NSRect) {\n        super.init(\n            contentRect: contentRect,\n            styleMask: [.borderless, .nonactivatingPanel],\n            backing: .buffered,\n            defer: false\n        )\n        isFloatingPanel = true\n        level = .floating\n        backgroundColor = .clear\n        isOpaque = false\n        hasShadow = false\n        ignoresMouseEvents = false\n        collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary]\n        isReleasedWhenClosed = false\n    }\n\n    override var canBecomeKey: Bool { false }\n    override var canBecomeMain: Bool { false }\n}\n\n// MARK: - Animated Draining Water Cup\n\nstruct WaterCupShape: Shape {\n    func path(in rect: CGRect) -> Path {\n        var path = Path()\n        let topInset = rect.width * 0.14\n        let botInset = rect.width * 0.24\n        path.move(to: CGPoint(x: topInset, y: rect.height * 0.16))\n        path.addLine(to: CGPoint(x: rect.width - topInset, y: rect.height * 0.16))\n        path.addLine(to: CGPoint(x: rect.width - botInset, y: rect.height * 0.88))\n        path.addLine(to: CGPoint(x: botInset, y: rect.height * 0.88))\n        path.closeSubpath()\n        return path\n    }\n}\n\nstruct WaterCupView: View {\n    let level: Double\n    let isDraining: Bool\n\n    var body: some View {\n        let clamped = max(0, min(1, level))\n        ZStack {\n            WaterCupShape()\n                .fill(Color.primary.opacity(0.10))\n\n            WaterCupShape()\n                .fill(Color.clear)\n                .overlay(alignment: .bottom) {\n                    Rectangle()\n                        .fill(Color.accentColor)\n                        .frame(height: 24 * clamped)\n                        .overlay(alignment: .top) {\n                            Rectangle()\n                                .fill(Color.white.opacity(0.55))\n                                .frame(height: 2)\n                        }\n                        .animation(\n                            isDraining\n                                ? .easeInOut(duration: 0.62)\n                                : .linear(duration: 0.45),\n                            value: clamped\n                        )\n                }\n                .clipShape(WaterCupShape())\n\n            WaterCupShape()\n                .stroke(Color.primary.opacity(0.62), style: StrokeStyle(lineWidth: 1.7, lineJoin: .round))\n        }\n        .frame(width: 28, height: 32)\n        .rotationEffect(.degrees(isDraining ? -15 : 0))\n        .animation(.easeInOut(duration: 0.35), value: isDraining)\n    }\n}\n\n// MARK: - Avatar-only SwiftUI View (no background screen or overlay)\n\nstruct AvatarPeekView: View {\n    @ObservedObject var store: PauseStore\n    let avatarImage: NSImage?\n    let onDoneBreak: () -> Void\n    let onDrinkWater: () -> Void\n    let onSnoozeWater: () -> Void\n\n    @State private var appeared = false\n\n    var body: some View {\n        HStack(alignment: .bottom, spacing: 8) {\n            Spacer(minLength: 0)\n\n            // Speech bubble (sole message surface)\n            VStack(alignment: .leading, spacing: 8) {\n                HStack(spacing: 8) {\n                    if store.activeMode == .eyeBreak && !store.pinUntilDone {\n                        Text(store.remainingOverlaySec > 0 ? \"\\(store.remainingOverlaySec)s\" : \"✓\")\n                            .font(.system(size: 12, weight: .bold, design: .rounded))\n                            .monospacedDigit()\n                            .padding(.horizontal, 7)\n                            .padding(.vertical, 3)\n                            .background(Color.accentColor.opacity(0.14))\n                            .clipShape(Capsule())\n                    } else if store.activeMode == .water {\n                        WaterCupView(level: store.waterCupLevel, isDraining: store.waterDraining)\n                    }\n                    VStack(alignment: .leading, spacing: 2) {\n                        Text(store.message)\n                            .font(.system(size: 13, weight: .semibold))\n                            .foregroundColor(.primary)\n                            .fixedSize(horizontal: false, vertical: true)\n                        if store.activeMode == .water {\n                            Text(store.waterDraining ? \"Draining & logging...\" : \"\\(store.waterToday) logged today\")\n                                .font(.system(size: 11))\n                                .foregroundColor(.secondary)\n                                .monospacedDigit()\n                        }\n                    }\n                }\n\n                HStack(spacing: 6) {\n                    if store.activeMode == .eyeBreak {\n                        Button(\"Done\", action: onDoneBreak)\n                            .buttonStyle(.borderedProminent)\n                            .controlSize(.small)\n                    } else if store.activeMode == .water {\n                        Button(store.waterDraining ? \"Logging...\" : \"Drink\", action: onDrinkWater)\n                            .buttonStyle(.borderedProminent)\n                            .controlSize(.small)\n                            .disabled(store.waterDraining)\n                        if !store.waterDraining {\n                            Button(\"Snooze 10m\", action: onSnoozeWater)\n                                .buttonStyle(.bordered)\n                                .controlSize(.small)\n                        }\n                    }\n                }\n            }\n            .padding(.horizontal, 12)\n            .padding(.vertical, 10)\n            .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 14, style: .continuous))\n            .overlay(\n                RoundedRectangle(cornerRadius: 14, style: .continuous)\n                    .stroke(Color.primary.opacity(0.08), lineWidth: 1)\n            )\n            .shadow(color: .black.opacity(0.18), radius: 12, x: 0, y: 6)\n            .padding(.bottom, 54)\n            .opacity(appeared ? 1 : 0)\n            .offset(x: appeared ? 0 : 18)\n\n            // Miniature cutout avatar peeking from the right screen edge\n            Group {\n                if let img = avatarImage {\n                    Image(nsImage: img)\n                        .resizable()\n                        .scaledToFit()\n                        .frame(width: 148, height: 170)\n                } else {\n                    Image(systemName: \"figure.wave.circle.fill\")\n                        .resizable()\n                        .scaledToFit()\n                        .frame(width: 96, height: 96)\n                        .foregroundColor(.accentColor)\n                }\n            }\n            .shadow(color: .black.opacity(0.28), radius: 14, x: 0, y: 8)\n            .offset(x: appeared ? 10 : 120)\n        }\n        .padding(.trailing, 0)\n        .frame(width: 390, height: 196, alignment: .bottomTrailing)\n        .onAppear {\n            withAnimation(.spring(response: 0.45, dampingFraction: 0.72)) {\n                appeared = true\n            }\n        }\n    }\n}\n\n// MARK: - Menu Bar App Delegate\n\nfinal class AppDelegate: NSObject, NSApplicationDelegate {\n    private var statusItem: NSStatusItem!\n    private let store = PauseStore()\n    private var panel: PeekPanel?\n    private var timer: Timer?\n    private var avatarImage: NSImage?\n    private var queuedWater = false\n\n    private let menuBreakItem = NSMenuItem(title: \"Next eye break: --:--\", action: nil, keyEquivalent: \"\")\n    private let menuWaterItem = NSMenuItem(title: \"Next water: --:--\", action: nil, keyEquivalent: \"\")\n    private let menuStatsItem = NSMenuItem(title: \"Today: 0 breaks · 0 water\", action: nil, keyEquivalent: \"\")\n    private let menuWaterLogItem = NSMenuItem(title: \"Water log\", action: nil, keyEquivalent: \"\")\n    private let waterLogMenu = NSMenu()\n    private let menuPinItem = NSMenuItem(title: \"Keep until I click Done\", action: #selector(togglePin), keyEquivalent: \"\")\n    private let logTimeFormatter: DateFormatter = {\n        let f = DateFormatter()\n        f.timeStyle = .short\n        f.dateStyle = .none\n        return f\n    }()\n\n    func applicationDidFinishLaunching(_ notification: Notification) {\n        NSApp.setActivationPolicy(.accessory) // Menu bar only, no Dock icon\n        avatarImage = loadAvatarImage()\n        setupStatusBar()\n\n        timer = Timer.scheduledTimer(withTimeInterval: 0.5, repeats: true) { [weak self] _ in\n            self?.tick()\n        }\n        if let t = timer {\n            RunLoop.main.add(t, forMode: .common)\n        }\n        tick()\n    }\n\n    private func loadAvatarImage() -> NSImage? {\n        let exeDir = URL(fileURLWithPath: CommandLine.arguments[0]).deletingLastPathComponent()\n        let cwd = URL(fileURLWithPath: FileManager.default.currentDirectoryPath)\n        var dirs: [URL] = []\n        if let resURL = Bundle.main.resourceURL {\n            dirs.append(resURL)\n        }\n        dirs.append(exeDir)\n        dirs.append(cwd)\n        let names = [\"avatar.png\", \"avatar.webp\"]\n        for dir in dirs {\n            for name in names {\n                let url = dir.appendingPathComponent(name)\n                if let img = NSImage(contentsOf: url) {\n                    return img\n                }\n            }\n        }\n        return nil\n    }\n\n    private func setupStatusBar() {\n        statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)\n        if let button = statusItem.button {\n            button.image = NSImage(systemSymbolName: \"eye\", accessibilityDescription: \"Pause\")\n            button.imagePosition = .imageLeading\n            button.title = \"\"\n        }\n\n        let menu = NSMenu()\n        menuBreakItem.isEnabled = false\n        menuWaterItem.isEnabled = false\n        menuStatsItem.isEnabled = false\n        menu.addItem(menuBreakItem)\n        menu.addItem(menuWaterItem)\n        menu.addItem(menuStatsItem)\n        menuWaterLogItem.submenu = waterLogMenu\n        menu.addItem(menuWaterLogItem)\n        menu.addItem(.separator())\n\n        menu.addItem(withTitle: \"Take break now\", action: #selector(breakNow), keyEquivalent: \"b\")\n        menu.addItem(withTitle: \"Water now\", action: #selector(waterNow), keyEquivalent: \"w\")\n        menu.addItem(withTitle: \"Skip next\", action: #selector(skipNext), keyEquivalent: \"s\")\n        menu.addItem(withTitle: \"Reset timers\", action: #selector(resetTimers), keyEquivalent: \"r\")\n        menu.addItem(.separator())\n\n        menuPinItem.state = store.pinUntilDone ? .on : .off\n        menu.addItem(menuPinItem)\n        menu.addItem(.separator())\n        menu.addItem(withTitle: \"Quit Pause\", action: #selector(quitApp), keyEquivalent: \"q\")\n\n        for item in menu.items where item.action != nil {\n            item.target = self\n        }\n        rebuildWaterLogMenu()\n        statusItem.menu = menu\n    }\n\n    private func rebuildWaterLogMenu() {\n        waterLogMenu.removeAllItems()\n        let logItem = NSMenuItem(title: \"Log glass now\", action: #selector(logGlassFromMenu), keyEquivalent: \"\")\n        logItem.target = self\n        waterLogMenu.addItem(logItem)\n\n        if !store.waterLog.isEmpty {\n            let undoItem = NSMenuItem(title: \"Undo last glass\", action: #selector(undoLastWater), keyEquivalent: \"\")\n            undoItem.target = self\n            waterLogMenu.addItem(undoItem)\n        }\n        waterLogMenu.addItem(.separator())\n\n        let recent = Array(store.waterLog.suffix(12).reversed())\n        let untimed = max(0, store.waterToday - store.waterLog.count)\n        if recent.isEmpty && untimed == 0 {\n            let empty = NSMenuItem(title: \"No water logged yet today\", action: nil, keyEquivalent: \"\")\n            empty.isEnabled = false\n            waterLogMenu.addItem(empty)\n            return\n        }\n        for (idx, ts) in recent.enumerated() {\n            let num = store.waterToday - idx\n            let timeStr = logTimeFormatter.string(from: Date(timeIntervalSince1970: ts))\n            let row = NSMenuItem(title: \"Glass #\\(num) · \\(timeStr)\", action: nil, keyEquivalent: \"\")\n            row.isEnabled = false\n            waterLogMenu.addItem(row)\n        }\n        if untimed > 0 {\n            let note = NSMenuItem(title: \"+\\(untimed) earlier (time not recorded)\", action: nil, keyEquivalent: \"\")\n            note.isEnabled = false\n            waterLogMenu.addItem(note)\n        }\n    }\n\n    private func formatClock(_ seconds: TimeInterval) -> String {\n        let s = max(0, Int(ceil(seconds)))\n        return String(format: \"%02d:%02d\", s / 60, s % 60)\n    }\n\n    private func tick() {\n        let prevWaterCount = store.waterToday\n        store.checkDayRollover()\n        if store.waterToday != prevWaterCount {\n            rebuildWaterLogMenu()\n        }\n        let now = Date()\n\n        // Update active reminder countdown (eye breaks always wait for Done before resuming next countdown)\n        if let mode = store.activeMode {\n            if mode == .eyeBreak {\n                if !store.pinUntilDone && store.remainingOverlaySec > 0, let target = activeEndTime {\n                    let remSec = max(0, target.timeIntervalSince(now))\n                    let left = max(0, Int(ceil(remSec)))\n                    store.remainingOverlaySec = left\n                    if left == 0 {\n                        store.message = \"Click Done to continue\"\n                        activeEndTime = nil\n                    }\n                }\n            } else if !store.pinUntilDone && !store.waterDraining {\n                if store.remainingOverlaySec > 0, let target = activeEndTime {\n                    let remSec = max(0, target.timeIntervalSince(now))\n                    let left = max(0, Int(ceil(remSec)))\n                    store.remainingOverlaySec = left\n                    store.waterCupLevel = max(0, min(1, remSec / 15.0))\n                    if left == 0 {\n                        dismissWater(logged: false, snooze: false)\n                    }\n                }\n            }\n        } else {\n            if now >= store.breakDeadline {\n                showBreakPeek()\n            } else if now >= store.waterDeadline {\n                showWaterPeek()\n            }\n        }\n\n        let bRem = max(0, store.breakDeadline.timeIntervalSince(now))\n        let wRem = max(0, store.waterDeadline.timeIntervalSince(now))\n        menuBreakItem.title = store.activeMode == .eyeBreak\n            ? \"Eye break: waiting for Done\"\n            : \"Next eye break: \\(formatClock(bRem))\"\n        menuWaterItem.title = \"Next water: \\(formatClock(wRem))\"\n        let streak = store.currentStreak()\n        menuStatsItem.title = \"Streak: \\(streak)d · Today: \\(store.breaksToday)/\\(store.dailyBreakGoal) breaks · \\(store.waterToday)/\\(store.dailyWaterGoal) water\"\n\n        if let button = statusItem.button {\n            button.title = store.activeMode == nil ? \" \\(formatClock(min(bRem, wRem)))\" : \" •\"\n        }\n    }\n\n    private var activeEndTime: Date? = nil\n\n    private func showPanel() {\n        guard let screen = NSScreen.main ?? NSScreen.screens.first else { return }\n        let width: CGFloat = 390\n        let height: CGFloat = 196\n        let originX = screen.visibleFrame.maxX - width\n        let originY = screen.visibleFrame.minY + 18\n        let rect = NSRect(x: originX, y: originY, width: width, height: height)\n\n        if panel == nil {\n            panel = PeekPanel(contentRect: rect)\n        } else {\n            panel?.setFrame(rect, display: true)\n        }\n\n        let view = AvatarPeekView(\n            store: store,\n            avatarImage: avatarImage,\n            onDoneBreak: { [weak self] in self?.finishBreak(counted: true) },\n            onDrinkWater: { [weak self] in self?.dismissWater(logged: true, snooze: false) },\n            onSnoozeWater: { [weak self] in self?.dismissWater(logged: false, snooze: true) }\n        )\n        panel?.contentView = NSHostingView(rootView: view)\n        panel?.orderFrontRegardless()\n    }\n\n    private func hidePanel() {\n        panel?.orderOut(nil)\n        activeEndTime = nil\n    }\n\n    private func showBreakPeek() {\n        if store.activeMode == .water {\n            queuedWater = true\n        }\n        store.activeMode = .eyeBreak\n        store.remainingOverlaySec = store.breakDurationSec\n        store.message = \"Look 20 ft away\"\n        activeEndTime = store.pinUntilDone ? nil : Date().addingTimeInterval(Double(store.breakDurationSec))\n        showPanel()\n    }\n\n    private func showWaterPeek() {\n        if store.activeMode == .eyeBreak {\n            queuedWater = true\n            return\n        }\n        store.activeMode = .water\n        store.remainingOverlaySec = 15\n        store.waterCupLevel = 1.0\n        store.waterDraining = false\n        store.message = \"Drink water\"\n        activeEndTime = store.pinUntilDone ? nil : Date().addingTimeInterval(15)\n        showPanel()\n    }\n\n    private func finishBreak(counted: Bool) {\n        if counted {\n            store.breaksToday += 1\n            store.syncTodayGoalCompletion()\n            store.saveCounts()\n        }\n        store.activeMode = nil\n        store.breakDeadline = Date().addingTimeInterval(Double(store.breakIntervalMin * 60))\n        hidePanel()\n        if queuedWater {\n            queuedWater = false\n            DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { [weak self] in\n                self?.showWaterPeek()\n            }\n        }\n    }\n\n    private func dismissWater(logged: Bool, snooze: Bool) {\n        if logged {\n            guard !store.waterDraining else { return }\n            store.waterDraining = true\n            store.waterCupLevel = 0.0\n            DispatchQueue.main.asyncAfter(deadline: .now() + 0.65) { [weak self] in\n                guard let self = self else { return }\n                self.store.logWaterDrink()\n                self.store.waterDraining = false\n                self.store.waterCupLevel = 1.0\n                self.store.activeMode = nil\n                self.rebuildWaterLogMenu()\n                self.hidePanel()\n                self.tick()\n            }\n            return\n        }\n        store.waterDraining = false\n        store.waterCupLevel = 1.0\n        store.activeMode = nil\n        store.waterDeadline = Date().addingTimeInterval(snooze ? 600 : Double(store.waterIntervalMin * 60))\n        hidePanel()\n    }\n\n    @objc private func breakNow() { showBreakPeek() }\n    @objc private func waterNow() { showWaterPeek() }\n    @objc private func logGlassFromMenu() {\n        store.logWaterDrink()\n        rebuildWaterLogMenu()\n        tick()\n    }\n    @objc private func undoLastWater() {\n        store.undoLastWater()\n        rebuildWaterLogMenu()\n        tick()\n    }\n\n    @objc private func skipNext() {\n        if store.breakDeadline <= store.waterDeadline {\n            store.breakDeadline = Date().addingTimeInterval(Double(store.breakIntervalMin * 60))\n        } else {\n            store.waterDeadline = Date().addingTimeInterval(Double(store.waterIntervalMin * 60))\n        }\n        tick()\n    }\n\n    @objc private func resetTimers() {\n        let now = Date()\n        store.breakDeadline = now.addingTimeInterval(Double(store.breakIntervalMin * 60))\n        store.waterDeadline = now.addingTimeInterval(Double(store.waterIntervalMin * 60))\n        store.activeMode = nil\n        queuedWater = false\n        hidePanel()\n        tick()\n    }\n\n    @objc private func togglePin() {\n        store.pinUntilDone.toggle()\n        menuPinItem.state = store.pinUntilDone ? .on : .off\n    }\n\n    @objc private func quitApp() {\n        NSApp.terminate(nil)\n    }\n}\n\nlet app = NSApplication.shared\nlet delegate = AppDelegate()\napp.delegate = delegate\napp.run()\n";
       var MENU_BAR_BUILD_CMD = 'swiftc -O PauseMenuBar.swift -o PauseMenuBar -framework AppKit -framework SwiftUI && ./PauseMenuBar';
       var lastFocusBeforeMenuBar = null;
 
@@ -3455,8 +4238,8 @@
           closeMacPreview();
         } else if (!els.settingsSheet.classList.contains('hidden')) {
           closeSettings();
-        } else if (activeBreak) {
-          finishBreakOverlay(true);
+        } else if (activeWaterLog) {
+          closeWaterLogBubble();
         }
       });
 
