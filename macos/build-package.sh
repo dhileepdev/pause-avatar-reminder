@@ -72,6 +72,15 @@ elif [[ -f "${SCRIPT_DIR}/avatar.webp" ]]; then
   cp "${AVATAR_SRC}" "${APP_BUNDLE}/Contents/Resources/avatar.webp"
 fi
 
+COPIED_COSTUMES=0
+for costume_file in "${SCRIPT_DIR}"/avatar-*.png "${SCRIPT_DIR}"/avatar-*.webp; do
+  if [[ -f "${costume_file}" ]]; then
+    cp "${costume_file}" "${APP_BUNDLE}/Contents/Resources/$(basename "${costume_file}")"
+    COPIED_COSTUMES=$((COPIED_COSTUMES + 1))
+  fi
+done
+echo "      Bundled ${COPIED_COSTUMES} costume avatar cutout(s)."
+
 if [[ -n "${AVATAR_SRC}" ]]; then
   ICONSET_DIR="${STAGE_DIR}/AppIcon.iconset"
   mkdir -p "${ICONSET_DIR}"

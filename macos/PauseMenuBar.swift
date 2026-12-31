@@ -362,6 +362,41 @@ final class PauseStore: ObservableObject {
         }
     }
 
+    func updateSchedule(breakMin: Int? = nil, breakSec: Int? = nil, waterMin: Int? = nil) {
+        let now = Date()
+        if let bm = breakMin {
+            let clamped = min(60, max(1, bm))
+            breakIntervalMin = clamped
+            if pausedUntil != nil {
+                pauseRemainingBreakSec = Double(clamped * 60)
+                savePauseState()
+            } else {
+                breakDeadline = now.addingTimeInterval(Double(clamped * 60))
+            }
+        }
+        if let bs = breakSec {
+            breakDurationSec = min(60, max(5, bs))
+        }
+        if let wm = waterMin {
+            let clamped = min(240, max(5, wm))
+            waterIntervalMin = clamped
+            if pausedUntil != nil {
+                pauseRemainingWaterSec = Double(clamped * 60)
+                savePauseState()
+            } else {
+                waterDeadline = now.addingTimeInterval(Double(clamped * 60))
+            }
+        }
+        if focusProfile != "custom" {
+            var ov = profileOverrides[focusProfile] ?? [:]
+            if let bm = breakMin { ov["breakIntervalMin"] = min(60, max(1, bm)) }
+            if let bs = breakSec { ov["breakDurationSec"] = min(60, max(5, bs)) }
+            if let wm = waterMin { ov["waterIntervalMin"] = min(240, max(5, wm)) }
+            profileOverrides[focusProfile] = ov
+            UserDefaults.standard.set(profileOverrides, forKey: "profileOverrides")
+        }
+    }
+
     func resolvedCostume(now: Date = Date()) -> String {
         if statusCostume != "auto" { return statusCostume }
         if activeMode == .eyeBreak { return "stretching" }
@@ -973,12 +1008,354 @@ struct AvatarPeekView: View {
     }
 }
 
+// MARK: - Settings Window View (macOS 12+)
+
+struct SettingsView: View {
+    @ObservedObject var store: PauseStore
+    let avatarImage: NSImage?
+    let costumeImages: [String: NSImage]
+    let launchAtLoginSupported: Bool
+    @State var launchAtLoginEnabled: Bool
+    let onSyncMenus: () -> Void
+    let onSelectProfile: (String) -> Void
+    let onToggleLaunchAtLogin: () -> Bool
+    let onPreviewAvatar: () -> Void
+    let onClose: () -> Void
+
+    private var activeCostume: String {
+        store.resolvedCostume()
+    }
+
+    private var previewImage: NSImage? {
+        costumeImages[activeCostume] ?? avatarImage
+    }
+
+    private var activeCostumeTitle: String {
+        PauseStore.costumeOptions.first(where: { $0.id == activeCostume })?.title ?? "Classic"
+    }
+
+    private var hasDedicatedCutout: Bool {
+        costumeImages[activeCostume] != nil
+    }
+
+    var body: some View {
+        VStack(spacing: 0) {
+            // Live avatar & costume preview header
+            HStack(spacing: 14) {
+                ZStack {
+                    RoundedRectangle(cornerRadius: 12, style: .continuous)
+                        .fill(store.themeAccent.opacity(0.10))
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                                .stroke(store.themeAccent.opacity(0.25), lineWidth: 1)
+                        )
+                    if let img = previewImage {
+                        Image(nsImage: img)
+                            .resizable()
+                            .scaledToFit()
+                            .frame(width: 66, height: 74)
+                            .padding(.top, 4)
+                    } else {
+                        Image(systemName: "figure.wave.circle.fill")
+                            .resizable()
+                            .scaledToFit()
+                            .frame(width: 44, height: 44)
+                            .foregroundColor(store.themeAccent)
+                    }
+                    if !hasDedicatedCutout && activeCostume != "none" {
+                        CostumeOverlayView(costume: activeCostume, tint: store.themeAccent)
+                            .scaleEffect(0.65, anchor: .bottomTrailing)
+                            .allowsHitTesting(false)
+                    }
+                }
+                .frame(width: 78, height: 82)
+                .clipped()
+
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("Pause Settings")
+                        .font(.system(size: 16, weight: .semibold))
+                    Text("Avatar: \(activeCostumeTitle)" + (hasDedicatedCutout ? " (custom cutout)" : (activeCostume == "none" ? "" : " (badge overlay)")))
+                        .font(.system(size: 12))
+                        .foregroundColor(.secondary)
+                    Button("Preview break peek", action: onPreviewAvatar)
+                        .buttonStyle(.bordered)
+                        .controlSize(.small)
+                        .padding(.top, 2)
+                }
+                Spacer()
+            }
+            .padding(16)
+
+            Divider()
+
+            ScrollView {
+                VStack(alignment: .leading, spacing: 14) {
+                    settingsCard(title: "Timers & Daily Goals") {
+                        stepperRow(
+                            label: "Eye break interval",
+                            valueText: "\(store.breakIntervalMin) min",
+                            value: Binding(
+                                get: { store.breakIntervalMin },
+                                set: {
+                                    store.updateSchedule(breakMin: $0)
+                                    onSyncMenus()
+                                }
+                            ),
+                            range: 1...60
+                        )
+                        Divider()
+                        stepperRow(
+                            label: "Eye break duration",
+                            valueText: "\(store.breakDurationSec) sec",
+                            value: Binding(
+                                get: { store.breakDurationSec },
+                                set: {
+                                    store.updateSchedule(breakSec: $0)
+                                    onSyncMenus()
+                                }
+                            ),
+                            range: 5...60,
+                            step: 5
+                        )
+                        Divider()
+                        stepperRow(
+                            label: "Water interval",
+                            valueText: "\(store.waterIntervalMin) min",
+                            value: Binding(
+                                get: { store.waterIntervalMin },
+                                set: {
+                                    store.updateSchedule(waterMin: $0)
+                                    onSyncMenus()
+                                }
+                            ),
+                            range: 5...240,
+                            step: 5
+                        )
+                        Divider()
+                        stepperRow(
+                            label: "Daily break goal",
+                            valueText: "\(store.dailyBreakGoal)",
+                            value: Binding(
+                                get: { store.dailyBreakGoal },
+                                set: {
+                                    store.dailyBreakGoal = min(60, max(1, $0))
+                                    store.syncTodayGoalCompletion()
+                                    store.saveCounts()
+                                    onSyncMenus()
+                                }
+                            ),
+                            range: 1...60
+                        )
+                        Divider()
+                        stepperRow(
+                            label: "Daily water goal",
+                            valueText: "\(store.dailyWaterGoal)",
+                            value: Binding(
+                                get: { store.dailyWaterGoal },
+                                set: {
+                                    store.dailyWaterGoal = min(30, max(1, $0))
+                                    store.syncTodayGoalCompletion()
+                                    store.saveCounts()
+                                    onSyncMenus()
+                                }
+                            ),
+                            range: 1...30
+                        )
+                    }
+
+                    settingsCard(title: "Focus Profile & Meetings") {
+                        HStack {
+                            Text("Focus profile")
+                            Spacer()
+                            Picker("", selection: Binding(
+                                get: { store.focusProfile },
+                                set: { onSelectProfile($0) }
+                            )) {
+                                ForEach(PauseStore.focusProfiles, id: \.id) { preset in
+                                    Text(preset.title).tag(preset.id)
+                                }
+                                if store.focusProfile == "custom" {
+                                    Text("Custom").tag("custom")
+                                }
+                            }
+                            .labelsHidden()
+                            .pickerStyle(.menu)
+                            .frame(width: 170)
+                        }
+                        Divider()
+                        Toggle("In a meeting", isOn: Binding(
+                            get: { store.meetingMode },
+                            set: {
+                                store.meetingMode = $0
+                                onSyncMenus()
+                            }
+                        ))
+                        .toggleStyle(.switch)
+                        Divider()
+                        Toggle("Auto-snooze in meetings", isOn: Binding(
+                            get: { store.autoSnoozeInMeeting },
+                            set: {
+                                store.autoSnoozeInMeeting = $0
+                                onSyncMenus()
+                            }
+                        ))
+                        .toggleStyle(.switch)
+                        Divider()
+                        HStack {
+                            Text("Meeting snooze")
+                            Spacer()
+                            Picker("", selection: Binding(
+                                get: { store.meetingSnoozeMin },
+                                set: {
+                                    store.saveMeetingSnoozeOverride($0)
+                                    onSyncMenus()
+                                }
+                            )) {
+                                ForEach(PauseStore.meetingSnoozeChoices, id: \.self) { mins in
+                                    Text("\(mins) minutes").tag(mins)
+                                }
+                            }
+                            .labelsHidden()
+                            .pickerStyle(.menu)
+                            .frame(width: 170)
+                        }
+                    }
+
+                    settingsCard(title: "Appearance & Avatar") {
+                        HStack {
+                            Text("Color theme")
+                            Spacer()
+                            Picker("", selection: Binding(
+                                get: { store.colorTheme },
+                                set: {
+                                    store.colorTheme = $0
+                                    onSyncMenus()
+                                }
+                            )) {
+                                ForEach(PauseStore.themeOptions, id: \.id) { opt in
+                                    Text(opt.title).tag(opt.id)
+                                }
+                            }
+                            .labelsHidden()
+                            .pickerStyle(.menu)
+                            .frame(width: 170)
+                        }
+                        Divider()
+                        HStack {
+                            Text("Status costume")
+                            Spacer()
+                            Picker("", selection: Binding(
+                                get: { store.statusCostume },
+                                set: {
+                                    store.statusCostume = $0
+                                    onSyncMenus()
+                                }
+                            )) {
+                                ForEach(PauseStore.costumeOptions, id: \.id) { opt in
+                                    Text(opt.title).tag(opt.id)
+                                }
+                            }
+                            .labelsHidden()
+                            .pickerStyle(.menu)
+                            .frame(width: 170)
+                        }
+                    }
+
+                    settingsCard(title: "Behavior") {
+                        Toggle("Keep water reminder until Done", isOn: Binding(
+                            get: { store.pinUntilDone },
+                            set: {
+                                store.pinUntilDone = $0
+                                onSyncMenus()
+                            }
+                        ))
+                        .toggleStyle(.switch)
+                        Divider()
+                        HStack {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text("Launch at login")
+                                if !launchAtLoginSupported {
+                                    Text("Requires macOS 13 or later")
+                                        .font(.system(size: 11))
+                                        .foregroundColor(.secondary)
+                                }
+                            }
+                            Spacer()
+                            Toggle("", isOn: Binding(
+                                get: { launchAtLoginEnabled },
+                                set: { _ in
+                                    launchAtLoginEnabled = onToggleLaunchAtLogin()
+                                }
+                            ))
+                            .labelsHidden()
+                            .toggleStyle(.switch)
+                            .disabled(!launchAtLoginSupported)
+                        }
+                    }
+                }
+                .padding(16)
+            }
+
+            Divider()
+
+            HStack {
+                Spacer()
+                Button("Done", action: onClose)
+                    .buttonStyle(.borderedProminent)
+                    .keyboardShortcut(.defaultAction)
+            }
+            .padding(.horizontal, 16)
+            .padding(.vertical, 12)
+        }
+        .frame(width: 456, height: 610)
+    }
+
+    @ViewBuilder
+    private func settingsCard<Content: View>(title: String, @ViewBuilder content: () -> Content) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(title)
+                .font(.system(size: 12, weight: .semibold))
+                .foregroundColor(.secondary)
+            VStack(spacing: 10) {
+                content()
+            }
+            .padding(12)
+            .background(Color(NSColor.controlBackgroundColor), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+            .overlay(
+                RoundedRectangle(cornerRadius: 10, style: .continuous)
+                    .stroke(Color.primary.opacity(0.08), lineWidth: 1)
+            )
+        }
+    }
+
+    private func stepperRow(
+        label: String,
+        valueText: String,
+        value: Binding<Int>,
+        range: ClosedRange<Int>,
+        step: Int = 1
+    ) -> some View {
+        HStack {
+            Text(label)
+            Spacer()
+            Text(valueText)
+                .font(.system(size: 12, weight: .medium))
+                .monospacedDigit()
+                .foregroundColor(.secondary)
+                .frame(minWidth: 56, alignment: .trailing)
+            Stepper("", value: value, in: range, step: step)
+                .labelsHidden()
+        }
+    }
+}
+
 // MARK: - Menu Bar App Delegate
 
 final class AppDelegate: NSObject, NSApplicationDelegate {
     private var statusItem: NSStatusItem!
     private let store = PauseStore()
     private var panel: PeekPanel?
+    private var settingsWindow: NSWindow?
     private var timer: Timer?
     private var avatarImage: NSImage?
     private var costumeAvatarImages: [String: NSImage] = [:]
@@ -1181,6 +1558,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         syncLaunchAtLoginMenuItem()
         menu.addItem(menuLaunchItem)
         menu.addItem(.separator())
+        menu.addItem(withTitle: "Settings…", action: #selector(openSettings), keyEquivalent: ",")
         menu.addItem(withTitle: "Quit Pause", action: #selector(quitApp), keyEquivalent: "q")
 
         for item in menu.items where item.action != nil {
@@ -1697,6 +2075,74 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             }
             syncLaunchAtLoginMenuItem()
         }
+    }
+
+    private func isLaunchAtLoginSupported() -> Bool {
+        if #available(macOS 13.0, *) {
+            return true
+        }
+        return false
+    }
+
+    private func isLaunchAtLoginEnabled() -> Bool {
+        if #available(macOS 13.0, *) {
+            return SMAppService.mainApp.status == .enabled
+        }
+        return false
+    }
+
+    private func syncMenusFromSettings() {
+        menuMeetingItem.state = store.meetingMode ? .on : .off
+        menuAutoSnoozeItem.state = store.autoSnoozeInMeeting ? .on : .off
+        menuPinItem.state = store.pinUntilDone ? .on : .off
+        rebuildProfileMenu()
+        rebuildMeetingSnoozeMenu()
+        rebuildThemeMenu()
+        rebuildCostumeMenu()
+        rebuildHistoryMenu()
+        syncLaunchAtLoginMenuItem()
+        tick()
+    }
+
+    private func makeSettingsView() -> SettingsView {
+        SettingsView(
+            store: store,
+            avatarImage: avatarImage,
+            costumeImages: costumeAvatarImages,
+            launchAtLoginSupported: isLaunchAtLoginSupported(),
+            launchAtLoginEnabled: isLaunchAtLoginEnabled(),
+            onSyncMenus: { [weak self] in self?.syncMenusFromSettings() },
+            onSelectProfile: { [weak self] profileId in
+                guard let self = self else { return }
+                self.store.applyFocusProfile(profileId)
+                self.syncMenusFromSettings()
+            },
+            onToggleLaunchAtLogin: { [weak self] in
+                guard let self = self else { return false }
+                self.toggleLaunchAtLogin()
+                return self.isLaunchAtLoginEnabled()
+            },
+            onPreviewAvatar: { [weak self] in self?.showBreakPeek() },
+            onClose: { [weak self] in self?.settingsWindow?.close() }
+        )
+    }
+
+    @objc private func openSettings() {
+        if settingsWindow == nil {
+            let win = NSWindow(
+                contentRect: NSRect(x: 0, y: 0, width: 456, height: 610),
+                styleMask: [.titled, .closable, .miniaturizable],
+                backing: .buffered,
+                defer: false
+            )
+            win.title = "Pause Settings"
+            win.isReleasedWhenClosed = false
+            win.center()
+            settingsWindow = win
+        }
+        settingsWindow?.contentView = NSHostingView(rootView: makeSettingsView())
+        NSApp.activate(ignoringOtherApps: true)
+        settingsWindow?.makeKeyAndOrderFront(nil)
     }
 
     @objc private func quitApp() {
