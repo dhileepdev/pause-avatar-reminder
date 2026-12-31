@@ -199,11 +199,13 @@ final class PauseStore: ObservableObject {
         let savedPauseBreak = max(0, ud.double(forKey: "pauseRemainingBreakSec"))
         let savedPauseWater = max(0, ud.double(forKey: "pauseRemainingWaterSec"))
         if savedPausedTs > now.timeIntervalSince1970 {
+            let remBreak = savedPauseBreak > 0 ? savedPauseBreak : Double(bVal * 60)
+            let remWater = savedPauseWater > 0 ? savedPauseWater : Double(wVal * 60)
             self.pausedUntil = Date(timeIntervalSince1970: savedPausedTs)
-            self.pauseRemainingBreakSec = savedPauseBreak > 0 ? savedPauseBreak : Double(bVal * 60)
-            self.pauseRemainingWaterSec = savedPauseWater > 0 ? savedPauseWater : Double(wVal * 60)
-            self.breakDeadline = now.addingTimeInterval(self.pauseRemainingBreakSec)
-            self.waterDeadline = now.addingTimeInterval(self.pauseRemainingWaterSec)
+            self.pauseRemainingBreakSec = remBreak
+            self.pauseRemainingWaterSec = remWater
+            self.breakDeadline = now.addingTimeInterval(remBreak)
+            self.waterDeadline = now.addingTimeInterval(remWater)
         } else {
             self.pausedUntil = nil
             self.pauseRemainingBreakSec = 0
