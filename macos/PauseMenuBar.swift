@@ -61,6 +61,12 @@ final class PauseStore: ObservableObject {
     @Published var meetingSnoozeMin: Int {
         didSet { UserDefaults.standard.set(meetingSnoozeMin, forKey: "meetingSnoozeMin") }
     }
+    @Published var showAvatarWhileWorking: Bool {
+        didSet { UserDefaults.standard.set(showAvatarWhileWorking, forKey: "showAvatarWhileWorking") }
+    }
+    @Published var idleBubbleVisible: Bool = false
+    @Published var idleCountdownText: String = ""
+    @Published var idleTickMinute: Int = 0
     @Published var profileOverrides: [String: [String: Int]] = [:]
 
     struct FocusProfilePreset {
@@ -167,6 +173,7 @@ final class PauseStore: ObservableObject {
         self.autoSnoozeInMeeting = ud.object(forKey: "autoSnoozeInMeeting") != nil ? ud.bool(forKey: "autoSnoozeInMeeting") : true
         let ms = ud.integer(forKey: "meetingSnoozeMin")
         self.meetingSnoozeMin = (5...60).contains(ms) ? ms : 10
+        self.showAvatarWhileWorking = ud.object(forKey: "showAvatarWhileWorking") != nil ? ud.bool(forKey: "showAvatarWhileWorking") : true
         if let rawOverrides = ud.dictionary(forKey: "profileOverrides") as? [String: [String: Int]] {
             self.profileOverrides = rawOverrides
         }
@@ -502,7 +509,7 @@ final class PauseStore: ObservableObject {
     }
 }
 
-// MARK: - Non-activating Floating Avatar Panel (zero dimming, all Spaces)
+// MARK: - Non-activating Floating Avatar Panel (zero dimming, all Spaces & browsers)
 
 final class PeekPanel: NSPanel {
     init(contentRect: NSRect) {
@@ -513,12 +520,14 @@ final class PeekPanel: NSPanel {
             defer: false
         )
         isFloatingPanel = true
-        level = .floating
+        level = .statusBar
+        hidesOnDeactivate = false
+        worksWhenModal = true
         backgroundColor = .clear
         isOpaque = false
         hasShadow = false
         ignoresMouseEvents = false
-        collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary]
+        collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .ignoresCycle, .stationary]
         isReleasedWhenClosed = false
     }
 
@@ -817,8 +826,20 @@ struct AvatarPeekView: View {
     let onSnoozeBreak: () -> Void
     let onDrinkWater: () -> Void
     let onSnoozeWater: () -> Void
+    let onIdleTap: () -> Void
+    let onTakeBreakNow: () -> Void
+    let onPause30m: () -> Void
 
     @State private var appeared = false
+    @State private var hoveringAvatar = false
+
+    private var showsBubble: Bool {
+        store.activeMode != nil || store.celebrating || store.idleBubbleVisible
+    }
+
+    private var isCompactIdle: Bool {
+        !showsBubble
+    }
 
     private var avatarSaturation: Double {
         if store.isPaused { return 0.55 }
@@ -832,10 +853,11 @@ struct AvatarPeekView: View {
 
     private var avatarOpacity: Double {
         if store.isPaused { return 0.68 }
+        if isCompactIdle && !hoveringAvatar { return 0.92 }
         switch store.avatarMood() {
         case "unhappy": return 0.78
         case "tired": return 0.84
-        default: return store.focusMood() == "focused" ? 0.9 : 1.0
+        default: return store.focusMood() == "focused" ? 0.94 : 1.0
         }
     }
 
@@ -852,11 +874,13 @@ struct AvatarPeekView: View {
     private var avatarScale: CGFloat {
         if reduceMotion { return 1.0 }
         if store.isPaused { return 0.95 }
+        let base: CGFloat
         switch store.avatarMood() {
-        case "unhappy": return 0.94
-        case "tired": return 0.96
-        default: return store.focusMood() == "focused" ? 0.985 : 1.0
+        case "unhappy": base = 0.94
+        case "tired": base = 0.96
+        default: base = store.focusMood() == "focused" ? 0.985 : 1.0
         }
+        return (isCompactIdle && hoveringAvatar) ? min(1.04, base * 1.04) : base
     }
 
     private var avatarTiltDeg: Double {
@@ -869,77 +893,100 @@ struct AvatarPeekView: View {
     }
 
     var body: some View {
+        let _ = store.idleTickMinute
+        let avatarW: CGFloat = isCompactIdle ? 110 : 148
+        let avatarH: CGFloat = isCompactIdle ? 128 : 170
         HStack(alignment: .bottom, spacing: 8) {
             Spacer(minLength: 0)
 
-            // Speech bubble (sole message surface)
-            VStack(alignment: .leading, spacing: 8) {
-                HStack(spacing: 8) {
-                    if store.activeMode == .eyeBreak && !store.pinUntilDone {
-                        Text(store.remainingOverlaySec > 0 ? "\(store.remainingOverlaySec)s" : "✓")
-                            .font(.system(size: 12, weight: .bold, design: .rounded))
-                            .monospacedDigit()
-                            .padding(.horizontal, 7)
-                            .padding(.vertical, 3)
-                            .background(store.themeAccent.opacity(0.18))
-                            .clipShape(Capsule())
-                    } else if store.activeMode == .water {
-                        WaterCupView(level: store.waterCupLevel, isDraining: store.waterDraining, tint: store.themeAccent)
-                    }
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(store.message)
-                            .font(.system(size: 13, weight: .semibold))
-                            .foregroundColor(.primary)
-                            .fixedSize(horizontal: false, vertical: true)
-                        if store.activeMode == .water {
-                            Text(store.waterDraining ? "Draining & logging..." : "\(store.waterToday) logged today")
-                                .font(.system(size: 11))
-                                .foregroundColor(.secondary)
+            // Speech bubble (shown during reminders, celebrations, or when idle avatar is clicked)
+            if showsBubble {
+                VStack(alignment: .leading, spacing: 8) {
+                    HStack(spacing: 8) {
+                        if store.activeMode == .eyeBreak && !store.pinUntilDone {
+                            Text(store.remainingOverlaySec > 0 ? "\(store.remainingOverlaySec)s" : "✓")
+                                .font(.system(size: 12, weight: .bold, design: .rounded))
                                 .monospacedDigit()
-                        } else if store.activeMode == .eyeBreak {
-                            Text(store.remainingOverlaySec == 0 && !store.pinUntilDone
-                                 ? "Click Done to start next timer"
-                                 : "Acknowledge when ready")
-                                .font(.system(size: 11))
-                                .foregroundColor(.secondary)
+                                .padding(.horizontal, 7)
+                                .padding(.vertical, 3)
+                                .background(store.themeAccent.opacity(0.18))
+                                .clipShape(Capsule())
+                        } else if store.activeMode == .water {
+                            WaterCupView(level: store.waterCupLevel, isDraining: store.waterDraining, tint: store.themeAccent)
+                        }
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(store.activeMode == nil && !store.celebrating ? "Working · Pause active" : store.message)
+                                .font(.system(size: 13, weight: .semibold))
+                                .foregroundColor(.primary)
+                                .fixedSize(horizontal: false, vertical: true)
+                            if store.activeMode == .water {
+                                Text(store.waterDraining ? "Draining & logging..." : "\(store.waterToday) logged today")
+                                    .font(.system(size: 11))
+                                    .foregroundColor(.secondary)
+                                    .monospacedDigit()
+                            } else if store.activeMode == .eyeBreak {
+                                Text(store.remainingOverlaySec == 0 && !store.pinUntilDone
+                                     ? "Click Done to start next timer"
+                                     : "Acknowledge when ready")
+                                    .font(.system(size: 11))
+                                    .foregroundColor(.secondary)
+                            } else if !store.celebrating {
+                                Text(store.idleCountdownText)
+                                    .font(.system(size: 11))
+                                    .foregroundColor(.secondary)
+                                    .monospacedDigit()
+                            }
                         }
                     }
-                }
 
-                HStack(spacing: 6) {
                     if store.activeMode == .eyeBreak {
-                        Button("Done", action: onDoneBreak)
-                            .buttonStyle(.borderedProminent)
-                            .tint(store.themeAccent)
-                            .controlSize(.small)
-                        Button("Snooze \(store.activeBreakSnoozeMin())m", action: onSnoozeBreak)
-                            .buttonStyle(.bordered)
-                            .controlSize(.small)
+                        HStack(spacing: 6) {
+                            Button("Done", action: onDoneBreak)
+                                .buttonStyle(.borderedProminent)
+                                .tint(store.themeAccent)
+                                .controlSize(.small)
+                            Button("Snooze \(store.activeBreakSnoozeMin())m", action: onSnoozeBreak)
+                                .buttonStyle(.bordered)
+                                .controlSize(.small)
+                        }
                     } else if store.activeMode == .water {
-                        Button(store.waterDraining ? "Logging..." : "Drink", action: onDrinkWater)
-                            .buttonStyle(.borderedProminent)
-                            .tint(store.themeAccent)
-                            .controlSize(.small)
-                            .disabled(store.waterDraining)
-                        if !store.waterDraining {
-                            Button("Snooze \(store.activeWaterSnoozeMin())m", action: onSnoozeWater)
+                        HStack(spacing: 6) {
+                            Button(store.waterDraining ? "Logging..." : "Drink", action: onDrinkWater)
+                                .buttonStyle(.borderedProminent)
+                                .tint(store.themeAccent)
+                                .controlSize(.small)
+                                .disabled(store.waterDraining)
+                            if !store.waterDraining {
+                                Button("Snooze \(store.activeWaterSnoozeMin())m", action: onSnoozeWater)
+                                    .buttonStyle(.bordered)
+                                    .controlSize(.small)
+                            }
+                        }
+                    } else if !store.celebrating {
+                        HStack(spacing: 6) {
+                            Button("Break now", action: onTakeBreakNow)
+                                .buttonStyle(.borderedProminent)
+                                .tint(store.themeAccent)
+                                .controlSize(.small)
+                            Button("Pause 30m", action: onPause30m)
                                 .buttonStyle(.bordered)
                                 .controlSize(.small)
                         }
                     }
                 }
+                .padding(.horizontal, 12)
+                .padding(.vertical, 10)
+                .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                .overlay(
+                    RoundedRectangle(cornerRadius: 14, style: .continuous)
+                        .stroke(Color.primary.opacity(0.08), lineWidth: 1)
+                )
+                .shadow(color: .black.opacity(0.18), radius: 12, x: 0, y: 6)
+                .padding(.bottom, 54)
+                .opacity(appeared ? 1 : 0)
+                .offset(x: appeared ? 0 : 18)
+                .transition(.opacity.combined(with: .move(edge: .trailing)))
             }
-            .padding(.horizontal, 12)
-            .padding(.vertical, 10)
-            .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-            .overlay(
-                RoundedRectangle(cornerRadius: 14, style: .continuous)
-                    .stroke(Color.primary.opacity(0.08), lineWidth: 1)
-            )
-            .shadow(color: .black.opacity(0.18), radius: 12, x: 0, y: 6)
-            .padding(.bottom, 54)
-            .opacity(appeared ? 1 : 0)
-            .offset(x: appeared ? 0 : 18)
 
             // Miniature cutout avatar peeking from the right screen edge
             ZStack {
@@ -952,17 +999,17 @@ struct AvatarPeekView: View {
                     Image(nsImage: img)
                         .resizable()
                         .scaledToFit()
-                        .frame(width: 148, height: 170)
+                        .frame(width: avatarW, height: avatarH)
                 } else {
                     Image(systemName: "figure.wave.circle.fill")
                         .resizable()
                         .scaledToFit()
-                        .frame(width: 96, height: 96)
+                        .frame(width: isCompactIdle ? 74 : 96, height: isCompactIdle ? 74 : 96)
                         .foregroundColor(.accentColor)
                 }
                 if dedicatedCutout == nil && activeCostume != "none" {
                     CostumeOverlayView(costume: activeCostume, tint: store.themeAccent)
-                        .frame(width: 148, height: 170)
+                        .frame(width: avatarW, height: avatarH)
                         .allowsHitTesting(false)
                 }
             }
@@ -970,8 +1017,18 @@ struct AvatarPeekView: View {
                 let mood = store.avatarMood()
                 if mood != "steady" {
                     MoodFaceBadgeView(mood: mood, tint: store.themeAccent)
-                        .offset(x: -10, y: 10)
+                        .scaleEffect(isCompactIdle ? 0.85 : 1.0)
+                        .offset(x: isCompactIdle ? -6 : -10, y: isCompactIdle ? 6 : 10)
                         .transition(.scale.combined(with: .opacity))
+                }
+            }
+            .contentShape(Rectangle())
+            .onHover { hovering in
+                hoveringAvatar = hovering
+            }
+            .onTapGesture {
+                if store.activeMode == nil && !store.celebrating {
+                    onIdleTap()
                 }
             }
             .saturation(avatarSaturation)
@@ -986,7 +1043,7 @@ struct AvatarPeekView: View {
                 x: 0,
                 y: 8
             )
-            .offset(x: appeared ? 10 : 120, y: avatarOffsetY)
+            .offset(x: appeared ? (isCompactIdle ? 6 : 10) : 120, y: avatarOffsetY)
             .animation(
                 reduceMotion ? .easeInOut(duration: 0.25) : (
                     store.avatarMood() == "thriving"
@@ -995,11 +1052,13 @@ struct AvatarPeekView: View {
                 ),
                 value: store.avatarMood()
             )
+            .animation(.easeInOut(duration: 0.2), value: hoveringAvatar)
             .animation(.easeInOut(duration: 0.7), value: avatarSaturation)
             .animation(.easeInOut(duration: 0.7), value: avatarOpacity)
         }
         .padding(.trailing, 0)
-        .frame(width: 390, height: 196, alignment: .bottomTrailing)
+        .frame(width: showsBubble ? 390 : 126, height: showsBubble ? 196 : 146, alignment: .bottomTrailing)
+        .animation(reduceMotion ? .easeInOut(duration: 0.15) : .spring(response: 0.34, dampingFraction: 0.78), value: showsBubble)
         .onAppear {
             withAnimation(.spring(response: 0.45, dampingFraction: 0.72)) {
                 appeared = true
@@ -1259,6 +1318,15 @@ struct SettingsView: View {
                             .pickerStyle(.menu)
                             .frame(width: 170)
                         }
+                        Divider()
+                        Toggle("Show avatar on screen while working", isOn: Binding(
+                            get: { store.showAvatarWhileWorking },
+                            set: {
+                                store.showAvatarWhileWorking = $0
+                                onSyncMenus()
+                            }
+                        ))
+                        .toggleStyle(.switch)
                     }
 
                     settingsCard(title: "Behavior") {
@@ -1355,6 +1423,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var statusItem: NSStatusItem!
     private let store = PauseStore()
     private var panel: PeekPanel?
+    private var hostingView: NSHostingView<AvatarPeekView>?
     private var settingsWindow: NSWindow?
     private var timer: Timer?
     private var avatarImage: NSImage?
@@ -1364,6 +1433,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var sleepWaterRem: TimeInterval = 0
     private var workspaceObservers: [NSObjectProtocol] = []
     private var distributedObservers: [NSObjectProtocol] = []
+    private var notificationObservers: [NSObjectProtocol] = []
+    private var idleBubbleWorkItem: DispatchWorkItem? = nil
 
     private let menuBreakItem = NSMenuItem(title: "Next eye break: --:--", action: nil, keyEquivalent: "")
     private let menuWaterItem = NSMenuItem(title: "Next water: --:--", action: nil, keyEquivalent: "")
@@ -1380,6 +1451,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private let menuAutoSnoozeItem = NSMenuItem(title: "Auto-snooze in meetings", action: #selector(toggleAutoSnoozeMeeting), keyEquivalent: "")
     private let menuMeetingSnoozeItem = NSMenuItem(title: "Meeting snooze duration", action: nil, keyEquivalent: "")
     private let meetingSnoozeMenu = NSMenu()
+    private let menuShowWorkingAvatarItem = NSMenuItem(title: "Show avatar while working", action: #selector(toggleShowWorkingAvatar), keyEquivalent: "")
     private let menuPinItem = NSMenuItem(title: "Keep water reminder until Done", action: #selector(togglePin), keyEquivalent: "")
     private let menuThemeItem = NSMenuItem(title: "Color theme", action: nil, keyEquivalent: "")
     private let themeMenu = NSMenu()
@@ -1407,6 +1479,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             RunLoop.main.add(t, forMode: .common)
         }
         tick()
+        syncPanelVisibility(reassertOrder: true)
     }
 
     func applicationWillTerminate(_ notification: Notification) {
@@ -1414,11 +1487,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         workspaceObservers.forEach { ws.removeObserver($0) }
         let dist = DistributedNotificationCenter.default()
         distributedObservers.forEach { dist.removeObserver($0) }
+        let nc = NotificationCenter.default
+        notificationObservers.forEach { nc.removeObserver($0) }
     }
 
     private func setupSleepAndLockObservers() {
         let ws = NSWorkspace.shared.notificationCenter
         let dist = DistributedNotificationCenter.default()
+        let nc = NotificationCenter.default
         let sleepNames: [Notification.Name] = [
             NSWorkspace.willSleepNotification,
             NSWorkspace.screensDidSleepNotification
@@ -1437,6 +1513,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 self?.handleSystemResume()
             })
         }
+        workspaceObservers.append(ws.addObserver(forName: NSWorkspace.activeSpaceDidChangeNotification, object: nil, queue: .main) { [weak self] _ in
+            self?.syncPanelVisibility(reassertOrder: true)
+        })
+        workspaceObservers.append(ws.addObserver(forName: NSWorkspace.didActivateApplicationNotification, object: nil, queue: .main) { [weak self] _ in
+            self?.syncPanelVisibility(reassertOrder: true)
+        })
+        notificationObservers.append(nc.addObserver(forName: NSApplication.didChangeScreenParametersNotification, object: nil, queue: .main) { [weak self] _ in
+            self?.syncPanelVisibility(reassertOrder: true)
+        })
         distributedObservers.append(dist.addObserver(forName: Notification.Name("com.apple.screenIsLocked"), object: nil, queue: .main) { [weak self] _ in
             self?.handleSystemPause()
         })
@@ -1553,6 +1638,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         menu.addItem(menuThemeItem)
         menuCostumeItem.submenu = costumeMenu
         menu.addItem(menuCostumeItem)
+        menuShowWorkingAvatarItem.state = store.showAvatarWhileWorking ? .on : .off
+        menu.addItem(menuShowWorkingAvatarItem)
         menuPinItem.state = store.pinUntilDone ? .on : .off
         menu.addItem(menuPinItem)
         syncLaunchAtLoginMenuItem()
@@ -1839,35 +1926,110 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 button.title = store.activeMode == nil ? " \(formatClock(min(bRem, wRem)))" : " •"
             }
         }
+
+        let currentMinute = Int(now.timeIntervalSince1970 / 60.0)
+        if currentMinute != store.idleTickMinute {
+            store.idleTickMinute = currentMinute
+        }
+        if store.idleBubbleVisible && store.activeMode == nil && !store.celebrating {
+            store.idleCountdownText = "Break \(formatClock(bRem)) · Water \(formatClock(wRem))"
+        }
+        syncPanelVisibility()
     }
 
     private var activeEndTime: Date? = nil
 
-    private func showPanel() {
-        guard let screen = NSScreen.main ?? NSScreen.screens.first else { return }
-        let width: CGFloat = 390
-        let height: CGFloat = 196
-        let originX = screen.visibleFrame.maxX - width
-        let originY = screen.visibleFrame.minY + 18
-        let rect = NSRect(x: originX, y: originY, width: width, height: height)
+    private func activeDisplayScreen() -> NSScreen? {
+        let mouse = NSEvent.mouseLocation
+        return NSScreen.screens.first(where: { NSMouseInRect(mouse, $0.frame, false) })
+            ?? NSScreen.main
+            ?? NSScreen.screens.first
+    }
+
+    private func syncPanelVisibility(reassertOrder: Bool = false) {
+        let hasAlert = store.activeMode != nil || store.celebrating
+        let shouldShowIdle = !store.isPaused && store.showAvatarWhileWorking
+        if !hasAlert && !shouldShowIdle {
+            if store.idleBubbleVisible {
+                idleBubbleWorkItem?.cancel()
+                idleBubbleWorkItem = nil
+                store.idleBubbleVisible = false
+            }
+            if panel?.isVisible == true {
+                hidePanel()
+            }
+            return
+        }
+        let expanded = hasAlert || store.idleBubbleVisible
+        let size = expanded ? CGSize(width: 390, height: 196) : CGSize(width: 126, height: 146)
+        showPanel(size: size, reassertOrder: reassertOrder)
+    }
+
+    private func toggleIdleBubble() {
+        idleBubbleWorkItem?.cancel()
+        idleBubbleWorkItem = nil
+        if store.idleBubbleVisible {
+            store.idleBubbleVisible = false
+            syncPanelVisibility(reassertOrder: true)
+            return
+        }
+        let now = Date()
+        let bRem = max(0, store.breakDeadline.timeIntervalSince(now))
+        let wRem = max(0, store.waterDeadline.timeIntervalSince(now))
+        store.idleCountdownText = "Break \(formatClock(bRem)) · Water \(formatClock(wRem))"
+        store.idleBubbleVisible = true
+        syncPanelVisibility(reassertOrder: true)
+        let item = DispatchWorkItem { [weak self] in
+            guard let self = self else { return }
+            self.store.idleBubbleVisible = false
+            self.syncPanelVisibility()
+        }
+        idleBubbleWorkItem = item
+        DispatchQueue.main.asyncAfter(deadline: .now() + 4.5, execute: item)
+    }
+
+    private func showPanel(size: CGSize = CGSize(width: 390, height: 196), reassertOrder: Bool = false) {
+        guard let screen = activeDisplayScreen() else { return }
+        let vf = screen.visibleFrame
+        let rect = NSRect(
+            x: vf.maxX - size.width,
+            y: vf.minY + 16,
+            width: size.width,
+            height: size.height
+        )
 
         if panel == nil {
             panel = PeekPanel(contentRect: rect)
-        } else {
-            panel?.setFrame(rect, display: true)
         }
-
-        let view = AvatarPeekView(
-            store: store,
-            avatarImage: avatarImage,
-            costumeImages: costumeAvatarImages,
-            onDoneBreak: { [weak self] in self?.finishBreak(counted: true) },
-            onSnoozeBreak: { [weak self] in self?.snoozeBreak() },
-            onDrinkWater: { [weak self] in self?.dismissWater(logged: true, snooze: false) },
-            onSnoozeWater: { [weak self] in self?.dismissWater(logged: false, snooze: true) }
-        )
-        panel?.contentView = NSHostingView(rootView: view)
-        panel?.orderFrontRegardless()
+        if hostingView == nil {
+            let view = AvatarPeekView(
+                store: store,
+                avatarImage: avatarImage,
+                costumeImages: costumeAvatarImages,
+                onDoneBreak: { [weak self] in self?.finishBreak(counted: true) },
+                onSnoozeBreak: { [weak self] in self?.snoozeBreak() },
+                onDrinkWater: { [weak self] in self?.dismissWater(logged: true, snooze: false) },
+                onSnoozeWater: { [weak self] in self?.dismissWater(logged: false, snooze: true) },
+                onIdleTap: { [weak self] in self?.toggleIdleBubble() },
+                onTakeBreakNow: { [weak self] in
+                    self?.idleBubbleWorkItem?.cancel()
+                    self?.store.idleBubbleVisible = false
+                    self?.showBreakPeek()
+                },
+                onPause30m: { [weak self] in self?.pauseFor(30) }
+            )
+            let hv = NSHostingView(rootView: view)
+            hostingView = hv
+            panel?.contentView = hv
+        }
+        if let p = panel {
+            if p.frame != rect {
+                p.setFrame(rect, display: true)
+            }
+            if reassertOrder || !p.isVisible {
+                p.orderFrontRegardless()
+            }
+        }
     }
 
     private func hidePanel() {
@@ -1876,6 +2038,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     private func showBreakPeek() {
+        idleBubbleWorkItem?.cancel()
+        idleBubbleWorkItem = nil
+        store.idleBubbleVisible = false
         if store.pausedUntil != nil {
             store.resumeFromPause()
             rebuildPauseMenu()
@@ -1887,7 +2052,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         store.remainingOverlaySec = store.breakDurationSec
         store.message = store.nextBreakPrompt()
         activeEndTime = store.pinUntilDone ? nil : Date().addingTimeInterval(Double(store.breakDurationSec))
-        showPanel()
+        syncPanelVisibility(reassertOrder: true)
     }
 
     private func snoozeBreak() {
@@ -1897,11 +2062,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         store.activeMode = nil
         store.breakDeadline = Date().addingTimeInterval(Double(store.activeBreakSnoozeMin() * 60))
-        hidePanel()
+        activeEndTime = nil
+        syncPanelVisibility(reassertOrder: true)
         tick()
     }
 
     private func showWaterPeek() {
+        idleBubbleWorkItem?.cancel()
+        idleBubbleWorkItem = nil
+        store.idleBubbleVisible = false
         if store.pausedUntil != nil {
             store.resumeFromPause()
             rebuildPauseMenu()
@@ -1916,23 +2085,24 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         store.waterDraining = false
         store.message = "Drink water"
         activeEndTime = store.pinUntilDone ? nil : Date().addingTimeInterval(15)
-        showPanel()
+        syncPanelVisibility(reassertOrder: true)
     }
 
     private var celebrationWorkItem: DispatchWorkItem? = nil
 
     private func showCelebration() {
         celebrationWorkItem?.cancel()
+        idleBubbleWorkItem?.cancel()
+        idleBubbleWorkItem = nil
+        store.idleBubbleVisible = false
         store.activeMode = nil
         store.celebrating = true
         store.message = "Goals met! \(store.currentStreak())-day streak."
-        showPanel()
+        syncPanelVisibility(reassertOrder: true)
         let item = DispatchWorkItem { [weak self] in
             guard let self = self else { return }
             self.store.celebrating = false
-            if self.store.activeMode == nil {
-                self.hidePanel()
-            }
+            self.syncPanelVisibility()
         }
         celebrationWorkItem = item
         DispatchQueue.main.asyncAfter(deadline: .now() + 1.85, execute: item)
@@ -1948,17 +2118,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             rebuildHistoryMenu()
         }
         store.activeMode = nil
+        activeEndTime = nil
         store.breakDeadline = Date().addingTimeInterval(Double(store.breakIntervalMin * 60))
         if queuedWater {
             queuedWater = false
-            if newlyHit { showCelebration() } else { hidePanel() }
+            if newlyHit { showCelebration() } else { syncPanelVisibility() }
             DispatchQueue.main.asyncAfter(deadline: .now() + (newlyHit ? 1.5 : 0.35)) { [weak self] in
                 self?.showWaterPeek()
             }
         } else if newlyHit {
             showCelebration()
         } else {
-            hidePanel()
+            syncPanelVisibility()
         }
     }
 
@@ -1973,12 +2144,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 self.store.waterDraining = false
                 self.store.waterCupLevel = 1.0
                 self.store.activeMode = nil
+                self.activeEndTime = nil
                 self.rebuildWaterLogMenu()
                 self.rebuildHistoryMenu()
                 if newlyHit {
                     self.showCelebration()
                 } else {
-                    self.hidePanel()
+                    self.syncPanelVisibility()
                 }
                 self.tick()
             }
@@ -1987,8 +2159,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         store.waterDraining = false
         store.waterCupLevel = 1.0
         store.activeMode = nil
+        activeEndTime = nil
         store.waterDeadline = Date().addingTimeInterval(Double((snooze ? store.activeWaterSnoozeMin() : store.waterIntervalMin) * 60))
-        hidePanel()
+        syncPanelVisibility()
     }
 
     @objc private func pause30m() { pauseFor(30) }
@@ -1996,10 +2169,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     @objc private func pause120m() { pauseFor(120) }
 
     private func pauseFor(_ minutes: Int) {
-        if store.activeMode == .water {
-            store.activeMode = nil
-            hidePanel()
-        }
+        idleBubbleWorkItem?.cancel()
+        idleBubbleWorkItem = nil
+        celebrationWorkItem?.cancel()
+        celebrationWorkItem = nil
+        store.idleBubbleVisible = false
+        store.celebrating = false
+        store.activeMode = nil
+        store.waterDraining = false
+        store.waterCupLevel = 1.0
+        hidePanel()
         store.pauseForMinutes(minutes)
         rebuildPauseMenu()
         tick()
@@ -2009,6 +2188,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         store.resumeFromPause()
         rebuildPauseMenu()
         tick()
+        syncPanelVisibility(reassertOrder: true)
     }
 
     @objc private func breakNow() { showBreakPeek() }
@@ -2051,10 +2231,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         store.waterDeadline = now.addingTimeInterval(Double(store.waterIntervalMin * 60))
         store.resetFocusSession()
         store.activeMode = nil
+        store.celebrating = false
+        store.idleBubbleVisible = false
         queuedWater = false
-        hidePanel()
+        activeEndTime = nil
         rebuildPauseMenu()
         tick()
+        syncPanelVisibility(reassertOrder: true)
+    }
+
+    @objc private func toggleShowWorkingAvatar() {
+        store.showAvatarWhileWorking.toggle()
+        menuShowWorkingAvatarItem.state = store.showAvatarWhileWorking ? .on : .off
+        syncPanelVisibility(reassertOrder: true)
     }
 
     @objc private func togglePin() {
@@ -2094,6 +2283,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private func syncMenusFromSettings() {
         menuMeetingItem.state = store.meetingMode ? .on : .off
         menuAutoSnoozeItem.state = store.autoSnoozeInMeeting ? .on : .off
+        menuShowWorkingAvatarItem.state = store.showAvatarWhileWorking ? .on : .off
         menuPinItem.state = store.pinUntilDone ? .on : .off
         rebuildProfileMenu()
         rebuildMeetingSnoozeMenu()
