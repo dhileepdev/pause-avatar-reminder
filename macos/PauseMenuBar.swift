@@ -513,15 +513,25 @@ final class PeekPanel: NSPanel {
             defer: false
         )
         isFloatingPanel = true
-        level = .statusBar
+        level = .screenSaver
         hidesOnDeactivate = false
         worksWhenModal = true
+        becomesKeyOnlyIfNeeded = true
+        canBecomeVisibleWithoutLogin = true
         backgroundColor = .clear
         isOpaque = false
         hasShadow = false
         ignoresMouseEvents = false
-        collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .ignoresCycle, .stationary]
+        collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .ignoresCycle]
         isReleasedWhenClosed = false
+    }
+
+    func ensureAboveAllWindows() {
+        collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .ignoresCycle]
+        level = .screenSaver
+        hidesOnDeactivate = false
+        worksWhenModal = true
+        orderFrontRegardless()
     }
 
     override var canBecomeKey: Bool { false }
@@ -810,6 +820,64 @@ struct MoodFaceBadgeView: View {
     }
 }
 
+struct GenieMistView: View {
+    let tint: Color
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var swirling = false
+    @State private var dissipated = false
+
+    var body: some View {
+        if !reduceMotion {
+            ZStack {
+                Ellipse()
+                    .fill(
+                        RadialGradient(
+                            gradient: Gradient(colors: [
+                                tint.opacity(dissipated ? 0 : 0.42),
+                                Color.white.opacity(dissipated ? 0 : 0.25),
+                                tint.opacity(0)
+                            ]),
+                            center: .center,
+                            startRadius: 2,
+                            endRadius: 56
+                        )
+                    )
+                    .frame(width: swirling ? 136 : 44, height: swirling ? 34 : 16)
+                    .offset(y: 4)
+
+                ForEach(0..<14, id: \.self) { idx in
+                    let norm = (Double(idx) / 13.0) * 2.0 - 1.0
+                    let swayX = CGFloat(norm * 54.0 + Double(((idx * 31) % 9) - 4) * 2.5)
+                    let riseY = -CGFloat(28 + ((idx * 37) % 108))
+                    let sz: CGFloat = idx % 3 == 0 ? 9 : (idx % 2 == 0 ? 6 : 4.5)
+                    let isStar = idx % 4 == 0
+                    RoundedRectangle(cornerRadius: isStar ? 1.5 : sz * 0.5, style: .continuous)
+                        .fill(idx % 3 == 0 ? Color.white.opacity(0.9) : tint.opacity(0.82))
+                        .frame(width: sz, height: sz)
+                        .rotationEffect(.degrees(swirling ? (isStar ? 135 : 45) : 0))
+                        .scaleEffect(dissipated ? 0.15 : (swirling ? 1.0 : 0.25))
+                        .offset(
+                            x: swirling ? swayX : CGFloat(norm * 6.0),
+                            y: swirling ? riseY : 8
+                        )
+                        .opacity(dissipated ? 0 : (swirling ? 0.92 : 0))
+                }
+            }
+            .allowsHitTesting(false)
+            .onAppear {
+                withAnimation(.timingCurve(0.18, 1.0, 0.30, 1.0, duration: 0.48)) {
+                    swirling = true
+                }
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.42) {
+                    withAnimation(.easeOut(duration: 0.52)) {
+                        dissipated = true
+                    }
+                }
+            }
+        }
+    }
+}
+
 struct AvatarPeekView: View {
     @ObservedObject var store: PauseStore
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -820,7 +888,8 @@ struct AvatarPeekView: View {
     let onDrinkWater: () -> Void
     let onSnoozeWater: () -> Void
 
-    @State private var appeared = false
+    @State private var genieStage: Int = 0
+    @State private var bubbleAppeared = false
 
     private var avatarSaturation: Double {
         if store.isPaused { return 0.55 }
@@ -833,6 +902,8 @@ struct AvatarPeekView: View {
     }
 
     private var avatarOpacity: Double {
+        if reduceMotion { return genieStage > 0 ? 1.0 : 0.0 }
+        if genieStage == 0 { return 0.0 }
         if store.isPaused { return 0.68 }
         switch store.avatarMood() {
         case "unhappy": return 0.78
@@ -870,11 +941,47 @@ struct AvatarPeekView: View {
         }
     }
 
+    private var genieOffsetY: CGFloat {
+        if reduceMotion { return 0 }
+        switch genieStage {
+        case 0: return 235
+        case 1: return -14
+        default: return 0
+        }
+    }
+
+    private var genieScaleX: CGFloat {
+        if reduceMotion { return 1.0 }
+        switch genieStage {
+        case 0: return 0.16
+        case 1: return 1.12
+        default: return 1.0
+        }
+    }
+
+    private var genieScaleY: CGFloat {
+        if reduceMotion { return 1.0 }
+        switch genieStage {
+        case 0: return 1.52
+        case 1: return 0.93
+        default: return 1.0
+        }
+    }
+
+    private var genieTiltDeg: Double {
+        if reduceMotion { return 0 }
+        switch genieStage {
+        case 0: return -14.0
+        case 1: return 5.5
+        default: return 0
+        }
+    }
+
     var body: some View {
         HStack(alignment: .bottom, spacing: 8) {
             Spacer(minLength: 0)
 
-            // Compact speech bubble (no backdrop, zero screen dimming)
+            // Compact speech bubble (billows out beside the genie avatar)
             VStack(alignment: .leading, spacing: 8) {
                 HStack(spacing: 8) {
                     if store.activeMode == .eyeBreak && !store.pinUntilDone {
@@ -941,72 +1048,106 @@ struct AvatarPeekView: View {
                     .stroke(Color.primary.opacity(0.08), lineWidth: 1)
             )
             .shadow(color: .black.opacity(0.18), radius: 12, x: 0, y: 6)
-            .padding(.bottom, 54)
-            .opacity(appeared ? 1 : 0)
-            .offset(x: appeared ? 0 : 18)
+            .padding(.bottom, 58)
+            .scaleEffect(bubbleAppeared ? 1.0 : (reduceMotion ? 1.0 : 0.34), anchor: .bottomTrailing)
+            .offset(
+                x: bubbleAppeared ? 0 : (reduceMotion ? 0 : 48),
+                y: bubbleAppeared ? 0 : (reduceMotion ? 0 : 66)
+            )
+            .opacity(bubbleAppeared ? 1 : 0)
 
-            // Miniature cutout avatar peeking from the right screen edge
-            ZStack {
-                let activeCostume = store.resolvedCostume()
-                let dedicatedCutout = costumeImages[activeCostume]
-                if store.celebrating {
-                    CelebrationBurstView(tint: store.themeAccent)
+            // Miniature cutout avatar rising from below screen like a genie out of a bottle
+            ZStack(alignment: .bottom) {
+                GenieMistView(tint: store.themeAccent)
+                    .padding(.bottom, 2)
+
+                ZStack {
+                    let activeCostume = store.resolvedCostume()
+                    let dedicatedCutout = costumeImages[activeCostume]
+                    if store.celebrating {
+                        CelebrationBurstView(tint: store.themeAccent)
+                    }
+                    if let img = dedicatedCutout ?? avatarImage {
+                        Image(nsImage: img)
+                            .resizable()
+                            .scaledToFit()
+                            .frame(width: 148, height: 170)
+                    } else {
+                        Image(systemName: "figure.wave.circle.fill")
+                            .resizable()
+                            .scaledToFit()
+                            .frame(width: 96, height: 96)
+                            .foregroundColor(.accentColor)
+                    }
+                    if dedicatedCutout == nil && activeCostume != "none" {
+                        CostumeOverlayView(costume: activeCostume, tint: store.themeAccent)
+                            .frame(width: 148, height: 170)
+                            .allowsHitTesting(false)
+                    }
                 }
-                if let img = dedicatedCutout ?? avatarImage {
-                    Image(nsImage: img)
-                        .resizable()
-                        .scaledToFit()
-                        .frame(width: 148, height: 170)
-                } else {
-                    Image(systemName: "figure.wave.circle.fill")
-                        .resizable()
-                        .scaledToFit()
-                        .frame(width: 96, height: 96)
-                        .foregroundColor(.accentColor)
+                .overlay(alignment: .topTrailing) {
+                    let mood = store.avatarMood()
+                    if mood != "steady" {
+                        MoodFaceBadgeView(mood: mood, tint: store.themeAccent)
+                            .offset(x: -10, y: 10)
+                            .transition(.scale.combined(with: .opacity))
+                    }
                 }
-                if dedicatedCutout == nil && activeCostume != "none" {
-                    CostumeOverlayView(costume: activeCostume, tint: store.themeAccent)
-                        .frame(width: 148, height: 170)
-                        .allowsHitTesting(false)
-                }
+                .saturation(avatarSaturation)
+                .opacity(avatarOpacity)
+                .scaleEffect(
+                    x: avatarScale * genieScaleX,
+                    y: avatarScale * genieScaleY,
+                    anchor: .bottom
+                )
+                .rotationEffect(.degrees(avatarTiltDeg + genieTiltDeg), anchor: .bottom)
+                .shadow(
+                    color: store.streakMood() == "thriving"
+                        ? store.themeAccent.opacity(0.32)
+                        : .black.opacity(0.28),
+                    radius: 14,
+                    x: 0,
+                    y: 8
+                )
+                .offset(x: -4, y: avatarOffsetY + genieOffsetY)
+                .animation(
+                    reduceMotion ? .easeInOut(duration: 0.25) : (
+                        store.avatarMood() == "thriving"
+                            ? .spring(response: 0.42, dampingFraction: 0.58)
+                            : .easeInOut(duration: store.avatarMood() == "tired" ? 0.9 : 0.72)
+                    ),
+                    value: store.avatarMood()
+                )
+                .animation(.easeInOut(duration: 0.7), value: avatarSaturation)
+                .animation(.easeInOut(duration: 0.7), value: avatarOpacity)
             }
-            .overlay(alignment: .topTrailing) {
-                let mood = store.avatarMood()
-                if mood != "steady" {
-                    MoodFaceBadgeView(mood: mood, tint: store.themeAccent)
-                        .offset(x: -10, y: 10)
-                        .transition(.scale.combined(with: .opacity))
-                }
-            }
-            .saturation(avatarSaturation)
-            .opacity(avatarOpacity)
-            .scaleEffect(avatarScale, anchor: .bottom)
-            .rotationEffect(.degrees(avatarTiltDeg), anchor: .bottom)
-            .shadow(
-                color: store.streakMood() == "thriving"
-                    ? store.themeAccent.opacity(0.32)
-                    : .black.opacity(0.28),
-                radius: 14,
-                x: 0,
-                y: 8
-            )
-            .offset(x: appeared ? 10 : 120, y: avatarOffsetY)
-            .animation(
-                reduceMotion ? .easeInOut(duration: 0.25) : (
-                    store.avatarMood() == "thriving"
-                        ? .spring(response: 0.42, dampingFraction: 0.58)
-                        : .easeInOut(duration: store.avatarMood() == "tired" ? 0.9 : 0.72)
-                ),
-                value: store.avatarMood()
-            )
-            .animation(.easeInOut(duration: 0.7), value: avatarSaturation)
-            .animation(.easeInOut(duration: 0.7), value: avatarOpacity)
+            .frame(width: 162, height: 224, alignment: .bottom)
         }
-        .padding(.trailing, 0)
-        .frame(width: 390, height: 196, alignment: .bottomTrailing)
+        .padding(.trailing, 8)
+        .padding(.bottom, 8)
+        .frame(width: 404, height: 248, alignment: .bottomTrailing)
         .onAppear {
-            withAnimation(.spring(response: 0.45, dampingFraction: 0.72)) {
-                appeared = true
+            if reduceMotion {
+                withAnimation(.easeOut(duration: 0.22)) {
+                    genieStage = 2
+                    bubbleAppeared = true
+                }
+                return
+            }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.02) {
+                withAnimation(.timingCurve(0.16, 1.0, 0.30, 1.0, duration: 0.36)) {
+                    genieStage = 1
+                }
+            }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.22) {
+                withAnimation(.spring(response: 0.42, dampingFraction: 0.68)) {
+                    bubbleAppeared = true
+                }
+            }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.32) {
+                withAnimation(.spring(response: 0.44, dampingFraction: 0.56)) {
+                    genieStage = 2
+                }
             }
         }
     }
@@ -1448,13 +1589,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             })
         }
         workspaceObservers.append(ws.addObserver(forName: NSWorkspace.activeSpaceDidChangeNotification, object: nil, queue: .main) { [weak self] _ in
-            self?.syncPanelVisibility(reassertOrder: true)
+            self?.handleSpaceOrAppChange(forceSpaceReattach: true)
         })
         workspaceObservers.append(ws.addObserver(forName: NSWorkspace.didActivateApplicationNotification, object: nil, queue: .main) { [weak self] _ in
-            self?.syncPanelVisibility(reassertOrder: true)
+            self?.handleSpaceOrAppChange(forceSpaceReattach: false)
         })
         notificationObservers.append(nc.addObserver(forName: NSApplication.didChangeScreenParametersNotification, object: nil, queue: .main) { [weak self] _ in
-            self?.syncPanelVisibility(reassertOrder: true)
+            self?.handleSpaceOrAppChange(forceSpaceReattach: true)
         })
         distributedObservers.append(dist.addObserver(forName: Notification.Name("com.apple.screenIsLocked"), object: nil, queue: .main) { [weak self] _ in
             self?.handleSystemPause()
@@ -1863,18 +2004,54 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     private var activeEndTime: Date? = nil
+    private var spaceReassertWorkItem: DispatchWorkItem? = nil
+    private var spaceReassertLateWorkItem: DispatchWorkItem? = nil
+
+    private func handleSpaceOrAppChange(forceSpaceReattach: Bool) {
+        guard store.activeMode != nil || store.celebrating else { return }
+        if forceSpaceReattach, let p = panel {
+            // Cycle orderOut -> orderFrontRegardless so WindowServer attaches the panel onto newly entered Full-Screen Spaces
+            p.orderOut(nil)
+        }
+        syncPanelVisibility(reassertOrder: true)
+
+        spaceReassertWorkItem?.cancel()
+        spaceReassertLateWorkItem?.cancel()
+        let first = DispatchWorkItem { [weak self] in
+            guard let self = self, self.store.activeMode != nil || self.store.celebrating else { return }
+            self.syncPanelVisibility(reassertOrder: true)
+        }
+        let late = DispatchWorkItem { [weak self] in
+            guard let self = self, self.store.activeMode != nil || self.store.celebrating else { return }
+            self.syncPanelVisibility(reassertOrder: true)
+        }
+        spaceReassertWorkItem = first
+        spaceReassertLateWorkItem = late
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.25, execute: first)
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.65, execute: late)
+    }
 
     private func activeDisplayScreen() -> NSScreen? {
         let mouse = NSEvent.mouseLocation
-        return NSScreen.screens.first(where: { NSMouseInRect(mouse, $0.frame, false) })
-            ?? NSScreen.main
-            ?? NSScreen.screens.first
+        if let exact = NSScreen.screens.first(where: {
+            mouse.x >= $0.frame.minX && mouse.x <= $0.frame.maxX &&
+            mouse.y >= $0.frame.minY && mouse.y <= $0.frame.maxY
+        }) {
+            return exact
+        }
+        return NSScreen.screens.min(by: { a, b in
+            let dxA = mouse.x - min(max(mouse.x, a.frame.minX), a.frame.maxX)
+            let dyA = mouse.y - min(max(mouse.y, a.frame.minY), a.frame.maxY)
+            let dxB = mouse.x - min(max(mouse.x, b.frame.minX), b.frame.maxX)
+            let dyB = mouse.y - min(max(mouse.y, b.frame.minY), b.frame.maxY)
+            return (dxA * dxA + dyA * dyA) < (dxB * dxB + dyB * dyB)
+        }) ?? NSScreen.main ?? NSScreen.screens.first
     }
 
     private func syncPanelVisibility(reassertOrder: Bool = false) {
         let shouldShow = store.activeMode != nil || store.celebrating
         guard shouldShow else {
-            if panel?.isVisible == true || hostingView != nil {
+            if panel != nil || hostingView != nil {
                 hidePanel()
             }
             return
@@ -1884,12 +2061,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     private func showPanel(reassertOrder: Bool = false) {
         guard let screen = activeDisplayScreen() else { return }
-        let width: CGFloat = 390
-        let height: CGFloat = 196
+        let width: CGFloat = 404
+        let height: CGFloat = 248
         let vf = screen.visibleFrame
         let rect = NSRect(
             x: vf.maxX - width,
-            y: vf.minY + 16,
+            y: vf.minY,
             width: width,
             height: height
         )
@@ -1916,15 +2093,22 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 p.setFrame(rect, display: true)
             }
             if reassertOrder || !p.isVisible {
-                p.level = .statusBar
-                p.orderFrontRegardless()
+                p.ensureAboveAllWindows()
             }
         }
     }
 
     private func hidePanel() {
-        panel?.orderOut(nil)
-        panel?.contentView = nil
+        spaceReassertWorkItem?.cancel()
+        spaceReassertWorkItem = nil
+        spaceReassertLateWorkItem?.cancel()
+        spaceReassertLateWorkItem = nil
+        if let p = panel {
+            p.orderOut(nil)
+            p.contentView = nil
+            p.close()
+        }
+        panel = nil
         hostingView = nil
         activeEndTime = nil
     }
